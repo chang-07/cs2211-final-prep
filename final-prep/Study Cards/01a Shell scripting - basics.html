@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 1a. Shell basics</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '1a. Shell scripts: basics (L21)';
+const P = s => '<pre>' + s + '</pre>';
+const STEPS = [
+ {t:'What is the shell?', l:'The shell is the program inside the terminal. You type a command. The shell runs it and prints the output.',
+  v:P('$ <b>echo hi</b>        <i>← you type</i>\nhi               <i>← output</i>\n$ <b>pwd</b>\n/home/username\n$                <i>← $ means "ready"</i>')},
+ {t:'A script = commands in a file', l:'Save commands in a file, one per line. "sh file" runs them from top to bottom, as if you typed each one.',
+  v:P('<i># file: hello.sh</i>\necho hi\npwd') + P('$ <b>sh hello.sh</b>\nhi\n/home/username')},
+ {t:'Check', l:'', q:[
+  ['two.sh has two lines: echo one, then echo two. What does sh two.sh print?',['one, then two on the next line','two, then one','only one','the text: echo one echo two'],'The lines run in order. Each echo prints one line.'],
+  ['Why do people write scripts?',['To repeat a task without typing every command','To make C code run faster','To compile programs','To replace the terminal'],'A script automates tasks that are long or that you repeat.']]},
+ {t:'Run it with ./', l:'To run a script like a program, it needs execute (x) permission. Line 1, the shebang (#!), names the shell to use.',
+  v:P('<b>#!/bin/sh</b>          <i>← shebang: "use sh"</i>\n# a comment        <i>← # = comment</i>\necho hi') + P('$ ./hello.sh\nPermission denied\n$ <b>chmod u+x hello.sh</b>\n$ ./hello.sh\nhi')},
+ {t:'Check', l:'', q:[
+  ['You type ./go.sh and see "Permission denied". What fixes it?',['chmod u+x go.sh','#!/bin/sh -x','mv go.sh go','cd go.sh'],'./ needs execute permission. chmod u+x gives it to you (the user).'],
+  ['What does sh -x go.sh do?',['Prints each line before it runs (debug)','Makes go.sh executable','Checks the syntax only','Runs go.sh as root'],'-x is debug mode. The shebang #!/bin/sh -x does the same.']]},
+ {t:'Variables', l:'name=value stores a value. Before a line runs, the shell replaces $name with the value.',
+  code:['name=Bob','echo "Hi $name"','name=Amy','echo "Hi $name"'],
+  frames:[{at:0,s:{name:'Bob'},n:'name now holds Bob. Nothing is printed.'},{at:1,o:'Hi Bob\n',n:'$name becomes Bob, then echo runs.'},{at:2,s:{name:'Amy'},n:'A new value replaces the old one.'},{at:3,o:'Hi Amy\n',n:'Same line, new value.'}]},
+ {t:'Two traps', l:'1. No spaces around =. 2. If letters follow the name, use ${name}.',
+  v:P('x=5        <b>✓</b> sets x\nx = 5      ✗ runs a command named "x"\n\nf=log\necho ${f}1   → log1\necho $f1     → <i>(empty: f1 is not set)</i>')},
+ {t:'Check', l:'', q:[
+  ['Which line sets x to 5?',['x=5','x = 5','$x=5','set x 5'],'With spaces, the shell tries to run a command named x.'],
+  ['f=log. What does echo "$f1" print?',['An empty line','log1','log','An error'],'The shell reads the name f1, which is not set. Write ${f}1 to get log1.']]},
+ {t:'Exit codes', l:'Every command ends with a number, its exit code. 0 = it worked. Not 0 = it failed. $? holds the last one.',
+  v:P('$ ls notes.txt\nnotes.txt\n$ <b>echo $?</b>\n<b>0</b>          <i>← worked</i>\n$ ls nope.txt\nls: cannot access nope.txt\n$ <b>echo $?</b>\n<b>2</b>          <i>← failed</i>')},
+ {t:'In the shell, 0 means TRUE', l:'if and while do not read the output. They only read the exit code. 0 counts as true. This is the opposite of C.',
+  v:'<div class="big">C: 0 = false<small>in an if (…)</small></div><div class="big">shell: 0 = true<small>0 = success</small></div>'},
+ {t:'Check', l:'', q:[
+  ['In a shell if, which exit code counts as true?',['0','1','Any non-zero number','-1'],'0 means success, so 0 is true.'],
+  ['grep -q prints nothing. How does an if know whether grep found the word?',['From the exit code: 0 = found','From the output','It cannot know','From $#'],'-q means quiet. Only the exit code tells you the result.']]},
+ {t:'[ ] is a test command', l:'[ … ] prints nothing. It only sets the exit code: 0 if the test is true. Put spaces inside the brackets.',
+  v:P('$ [ 5 -gt 3 ]\n$ echo $?\n<b>0</b>     <i>← true</i>\n$ [ 2 -gt 3 ]\n$ echo $?\n<b>1</b>     <i>← false</i>\n\n[ 5 -gt 3 ]  is the same as  test 5 -gt 3')},
+ {t:'The tests you need', l:'Numbers use letter codes. Strings use =. Files use -f, -d and -e.',
+  v:'<table><tr><th>Numbers</th><th>Strings</th><th>Files</th></tr><tr><td>-eq  equal</td><td>=  equal</td><td>-f regular file</td></tr><tr><td>-ne  not equal</td><td>!= not equal</td><td>-d directory</td></tr><tr><td>-lt -le</td><td>-z empty</td><td>-e exists</td></tr><tr><td>-gt -ge</td><td>-n not empty</td><td></td></tr></table>'},
+ {t:'Check', l:'', q:[
+  ['Which line tests "n is greater than 10"?',['[ $n -gt 10 ]','[ $n > 10 ]','[$n -gt 10]','( $n -gt 10 )'],'Numbers use -gt. Inside [ ], > is a redirect. [$n has no space.'],
+  ['f is the name of a directory. Which test is true?',['[ -d "$f" ]','[ -f "$f" ]','[ -z "$f" ]','[ "$f" -eq 0 ]'],'-d is true for a directory. -f is true only for a regular file.'],
+  ['Which line tests "strings a and b are equal"?',['[ "$a" = "$b" ]','[ $a -eq $b ]','[ a = b ]','( "$a" = "$b" )'],'= compares strings. -eq is for integers only.']]},
+ {t:'if / elif / else', l:'Each condition is a command. The first one that returns 0 wins. fi closes the if. numbers.txt has no 5 in it.',
+  code:['num=5','if grep -q "$num" numbers.txt; then','    echo "found"','elif [ $num -eq 5 ]; then','    echo "equal"','else','    echo "neither"','fi'],
+  frames:[{at:0,s:{num:'5'},n:'Store 5 in num.'},{at:1,n:'grep looks for 5. It does not find it, so the exit code is 1 = false. Skip this branch.'},{at:3,n:'[ 5 -eq 5 ] returns 0 = true. Run this branch.'},{at:4,o:'equal\n',n:'Print equal.'},{at:7,n:'A branch ran, so jump to fi. The else is skipped.'}]},
+ {t:'Check', l:'', q:[
+  ['Same code, but numbers.txt now contains 5. What is printed?',['found','equal','found and equal','neither'],'grep returns 0, so the first branch runs. Only one branch runs.'],
+  ['Which word closes an if?',['fi','done','end','esac'],'if … fi. Loops close with done. case closes with esac.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

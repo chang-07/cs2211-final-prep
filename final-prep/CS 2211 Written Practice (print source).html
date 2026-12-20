@@ -1,0 +1,243 @@
+<!doctype html><html><head><meta charset="utf-8"><title>CS 2211 Written Practice</title><style>
+@page{size:letter;margin:.55in .6in}*{box-sizing:border-box}html,body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:10pt/1.38 Arial,Helvetica,sans-serif;color:#000;background:#fff}
+h1{font-size:17pt;margin:0 0 2pt}
+.sub{color:#555;margin:0 0 10pt}
+h2{font-size:12.5pt;margin:16pt 0 6pt;padding:0 0 2pt;color:var(--c);border-bottom:1.8pt solid var(--c);break-after:avoid}
+h3{font-size:10.5pt;margin:0 0 3pt;color:var(--c)}
+.q{margin:0 0 11pt;break-inside:avoid}
+.src{font-weight:400;color:#666;font-size:8.5pt;margin-left:4pt}
+p{margin:0 0 4pt}
+ul,ol{margin:0 0 4pt;padding-left:16pt}li{margin:0 0 1pt}
+code{font:9pt Menlo,monospace}
+pre{font:8.8pt/1.3 Menlo,monospace;margin:3pt 0 5pt;padding:3pt 0 3pt 8pt;border-left:2.4pt solid var(--c);background:color-mix(in srgb,var(--c) 6%,#fff);white-space:pre}
+.k{background:color-mix(in srgb,var(--c) 11%,#fff);padding:5pt 8pt;margin:0 0 8pt;border-radius:3pt}
+table{border-collapse:collapse;margin:3pt 0 5pt}td,th{border-bottom:.6pt solid #bbb;padding:2pt 12pt 2pt 0;text-align:left;vertical-align:top}th{color:var(--c)}
+.tag{display:inline-block;font-size:8pt;font-weight:700;padding:0 4pt;border-radius:2pt;color:#fff;background:var(--c);margin-right:4pt}
+</style></head><body>
+
+<h1>CS 2211 Final: Written Practice (Part B)</h1>
+<p class="sub">Questions only. Write your answers on paper, then send them in chat for marking. Part B on the real final: 5 questions × 5 marks = 25 marks, about 105 minutes (about 20 minutes each).</p>
+
+<section style="--c:#be123c">
+<div class="k"><b>Order to do them in.</b> Section A first: Duff Jones wrote or chose these, so they are closest to the real exam. Sections B–D come from old CS 2211 / CS 211 finals by other instructors (2001–2014). The topics are the same, but some old questions are longer than a 5-mark question. ★ = a good match for the real exam.</div>
+</section>
+
+<!-- ===================== A ===================== -->
+<section style="--c:#be123c"><h2>A. Given by Duff Jones (this course)</h2>
+
+<div class="q"><h3>A1. first_digit_position and first_digit ★ <span class="src">Final practice, Part B</span></h3>
+<p>Write two functions with these prototypes:</p>
+<pre>int first_digit_position(const char* str);
+const char* first_digit(const char* str1, const char* str2);</pre>
+<p><b>first_digit_position</b> scans <code>str</code> character by character until it finds a digit.</p>
+<ul><li>If it finds a digit, return the index of the first digit.</li>
+<li>If <code>str</code> is a <code>nullptr</code>, or <code>str</code> has no digits, return <code>-1</code>.</li>
+<li><code>&lt;string.h&gt;</code> (strlen) and <code>&lt;ctype.h&gt;</code> (isdigit) are already included.</li></ul>
+<p><b>first_digit</b> uses <code>first_digit_position</code> to compare two strings.</p>
+<ul><li>If either string is a <code>nullptr</code>, or neither has a digit, return <code>nullptr</code>.</li>
+<li>If only one string has a digit, return a pointer to that string.</li>
+<li>If both have digits, return the string whose first digit comes earlier.</li>
+<li>If the first digits are at the same position: return the string with the smaller digit, or <code>nullptr</code> if the digits are the same.</li></ul>
+<p>Example: <code>first_digit("String 1", "String 2")</code> returns a pointer to <code>"String 1"</code>.</p>
+<p style="color:#666">Duff Jones: this is "a little more involved" than what you must write on the final, but about the same difficulty.</p></div>
+
+<div class="q"><h3>A2. Unix command sequence ★ <span class="src">Midterm practice, B1</span></h3>
+<p>You are logged in to GAUL, in your home directory. Write the commands. Show the output of steps 4 and 6.</p>
+<ol><li>Make a directory <code>practice</code> with a subdirectory <code>backup</code>.</li>
+<li>Go into <code>practice</code>. Make <code>notes.txt</code> that holds the text <code>Midterm practice.</code></li>
+<li>Make a hard link <code>notes_link.txt</code> to <code>notes.txt</code>, inside <code>backup</code>.</li>
+<li>Print the contents of <code>notes_link.txt</code>. <i>(show the output)</i></li>
+<li>Go back to your home directory. Make an archive <code>practice.tar</code> of the <code>practice</code> directory.</li>
+<li>List the contents of <code>practice.tar</code> without extracting it. <i>(show the output)</i></li></ol></div>
+
+<div class="q"><h3>A3. Full C program with an array ★ <span class="src">Midterm practice, B2</span></h3>
+<p>Write a full C program, with the preprocessor directives. It asks the user for 6 integers on one line and stores them in an array <code>values</code>. The length is a macro <code>LEN</code>. Count the negative values while you read. Then print the array in reverse, then the count. Write everything in <code>main</code>.</p>
+<pre>Please enter 6 integers:
+4 -2 7 0 -9 3
+Reversed:
+3 -9 0 7 -2 4
+Negative values: 2</pre></div>
+
+<div class="q"><h3>A4–A8. Shell script practice ★ <span class="src">Shell Script Practice sheet</span></h3>
+<p>Write each script in the Bourne shell (<code>sh</code>). Handle file names with spaces.</p>
+<ol style="list-style:none;padding-left:0">
+<li><b>A4.</b> Print the name of each regular file in the current directory.</li>
+<li><b>A5.</b> Print the name of each regular file in the current directory, and the number of lines in that file that contain the word given as the first argument.</li>
+<li><b>A6.</b> Print the name of each regular file in the current directory that does <b>not</b> contain the word given as the first argument.</li>
+<li><b>A7.</b> Print how many regular files in the current directory contain the word given as the first argument.</li>
+<li><b>A8.</b> For each command-line argument, print whether it is a directory, a regular file, or does not exist.</li></ol>
+<p style="color:#666">Duff Jones: "shell scripting will appear on the final exam."</p></div>
+</section>
+
+<!-- ===================== B1 C strings ===================== -->
+<section style="--c:#1d4ed8"><h2>B. Old finals: C string and pointer functions</h2>
+<p>In B1–B4, do not use any function from <code>&lt;string.h&gt;</code>.</p>
+
+<div class="q"><h3>B1. myStrlen ★ <span class="src">CS 211 final, Dec 2001</span></h3>
+<p>Write a function <code>myStrlen</code> that does the same task as <code>strlen</code>.</p>
+<pre>size_t myStrlen(const char *s);</pre></div>
+
+<div class="q"><h3>B2. myStrchr ★ <span class="src">CS 2211 final, Apr 2014</span></h3>
+<p>Write <code>myStrchr</code>, which does the same task as <code>strchr</code>. It returns a pointer to the first occurrence of <code>ch</code> in <code>s</code>. If <code>ch</code> is not in the string, it returns the null pointer.</p>
+<pre>char *myStrchr(const char *s, char ch);</pre></div>
+
+<div class="q"><h3>B3. myStrdup ★ <span class="src">CS 211 finals, Dec 2001 and Dec 2002</span></h3>
+<p>Suppose <code>strdup</code> does not exist. Write your own version. It returns a <b>dynamically allocated</b> copy of its string parameter, or the null pointer if the allocation fails. (You may write a helper for the length, or reuse B1.)</p>
+<pre>char *myStrdup(const char *s);</pre></div>
+
+<div class="q"><h3>B4. Reverse a string in place ★ <span class="src">CS 211 final, Dec 2002</span></h3>
+<p>Complete <code>reverse</code>. It must work for any <code>'\0'</code>-terminated string. This program prints <code>!dlrow olleH</code>:</p>
+<pre>#include &lt;stdio.h&gt;
+void reverse(char *str);
+
+int main(void) {
+  char str[100] = "Hello world!";
+  reverse(str);
+  puts(str);
+}
+
+void reverse(char *str) {
+  /* your code */
+}</pre></div>
+
+<div class="q"><h3>B5. Second largest in an array <span class="src">CS 211 final, Dec 2003</span></h3>
+<p>Write a function that finds the second-largest <code>int</code> in an array. Return a <b>pointer</b> to that element. The array has <code>size</code> elements, and <code>size</code> is at least 2.</p>
+<pre>int *secondLargest(int *ary, int size);</pre></div>
+
+<div class="q"><h3>B6. findLast (harder) <span class="src">CS 2211 final, Apr 2014</span></h3>
+<p>Write <code>findLast</code>. It finds the <b>last</b> occurrence of <code>searchStr</code> in <code>s</code>, and returns a pointer to it. If <code>searchStr</code> is not found, return the null pointer. You may use <code>&lt;string.h&gt;</code> here.</p>
+<pre>char *findLast(const char *s, const char *searchStr);</pre></div>
+
+<div class="q"><h3>B7. buildFileName (harder) <span class="src">CS 211 final, Dec 2001</span></h3>
+<p>Return a new string: the part of <code>oldName</code> up to and including the first period, followed by <code>ext</code>. If <code>oldName</code> has no period, add a period and <code>ext</code> to the end. Do not change the parameters. You may use <code>&lt;string.h&gt;</code> and <code>malloc</code>.</p>
+<pre>char *buildFileName(const char *oldName, const char *ext);</pre>
+<table><tr><th>oldName</th><th>ext</th><th>Result</th></tr>
+<tr><td><code>abc.def.ghi</code></td><td><code>jklmn</code></td><td><code>abc.jklmn</code></td></tr>
+<tr><td><code>hello</code></td><td><code>there</code></td><td><code>hello.there</code></td></tr>
+<tr><td><code>mm.bbb</code></td><td><code>x.y.z</code></td><td><code>mm.x.y.z</code></td></tr></table></div>
+</section>
+
+<!-- ===================== B C programs ===================== -->
+<section style="--c:#0f766e"><h2>C. Old finals: C programs, structs, make</h2>
+
+<div class="q"><h3>C1. Command-line argument and a file ★ <span class="src">CS 2211 final, Apr 2014</span></h3>
+<p>A <code>main</code> program takes exactly one command-line argument and opens an <b>output</b> file with that name. If the user gives the wrong number of arguments, or the file cannot be opened, the program prints an error message and ends. Write this part of the program, with the <code>main</code> header and the <code>#include</code> lines.</p></div>
+
+<div class="q"><h3>C2. Largest command-line integer ★ <span class="src">CS 211 final, Dec 2001</span></h3>
+<p>Write a C program that takes a list of integers as command-line arguments, converts them to <code>int</code>, and prints the largest one. Hint: <code>int atoi(const char *str)</code> in <code>&lt;stdlib.h&gt;</code> converts a string to an int.</p>
+<pre>$ ./largest 4 19 -3 7
+19</pre></div>
+
+<div class="q"><h3>C3. A struct type from its uses <span class="src">CS 2211 final, Apr 2014</span></h3>
+<p>A working C program has these statements in <code>main</code> (not on consecutive lines). Write a type definition for <code>record</code> that fits all of them.</p>
+<pre>record recA, *recB;
+*(recA.mem1) = 19.45;
+printf("%s", recA.mem2);
+free(recA.mem2);
+recA.mem3[6] = 8;
+recB-&gt;mem4 = &amp;recA;
+recB-&gt;mem5 = recA.mem3[0];</pre></div>
+
+<div class="q"><h3>C4. Makefile: which commands run ★ <span class="src">CS 2211 final, Apr 2014</span></h3>
+<p>All the <code>.c</code> and <code>.h</code> files are in the same directory as this makefile:</p>
+<pre>main: main.o api1.o api2.o api3.o api4.o
+	gcc -o main main.o api1.o api2.o api3.o api4.o
+main.o: main.c *.h
+	gcc -c main.c
+api4.o: api4.c
+	gcc -c api4.c
+api3.o: api3.c a.h e.h f.h
+	gcc -c api3.c
+api2.o: api2.c c.h d.h e.h f.h
+	gcc -c api2.c
+api1.o: api1.c a.h b.h c.h d.h
+	gcc -c api1.c
+clean:
+	rm -f *.o main</pre>
+<ol type="a"><li>List, in order, the commands that run for <code>make clean; make main</code>.</li>
+<li>True or false: for this makefile, <code>make</code> and <code>make main</code> always do the same thing. Why?</li>
+<li>Since the last build, <code>api4.c</code> and <code>b.h</code> were edited. List, in order, the commands that run for <code>make main</code>.</li></ol></div>
+</section>
+
+<!-- ===================== D shell ===================== -->
+<section style="--c:#7e22ce"><h2>D. Old finals: shell scripts</h2>
+
+<div class="q"><h3>D1. Describe a script in words ★ <span class="src">CS 2211 final, Apr 2014</span></h3>
+<pre>#!/bin/sh
+for k in *
+do
+  if [ -f "$k" ]; then
+    str="`grep $1 "$k"`"
+    if [ -n "$str" ]; then
+      rm -f "$k"
+    fi
+  fi
+done</pre></div>
+
+<div class="q"><h3>D2. Describe a script in words <span class="src">CS 2211 final, Apr 2014</span></h3>
+<pre>#!/bin/sh
+if test $# -gt 0
+then
+  if test -f "$1"
+  then
+    echo "$1"
+  fi
+  shift
+  $0 "$@"
+fi</pre></div>
+
+<div class="q"><h3>D3. Describe two scripts in words <span class="src">CS 211 final, Dec 2003</span></h3>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12pt">
+<pre>#!/bin/sh
+for k in *
+do
+  if [ -f "$k" ]
+  then
+    n="`echo $k | grep the`"
+    if [ -n "$n" ]
+    then
+      echo $k
+    fi
+  fi
+done</pre>
+<pre>#!/bin/sh
+for k in $*
+do
+  if grep $k the &gt; /dev/null
+  then
+    echo $k
+  fi
+done</pre></div></div>
+
+<div class="q"><h3>D4. Fill in the blanks: largest argument ★ <span class="src">CS 211 final, Dec 2002</span></h3>
+<p>Complete the script so it prints the largest integer given on the command line.</p>
+<pre>#!/bin/sh
+if [ $# -eq 0 ]
+then
+  echo Usage: $0 number_list
+else
+  MAX=$1
+  for I in ________
+  do
+    if ____________________
+    then
+      ____________________
+    fi
+  done
+  echo The maximum number in the list is ______.
+fi</pre></div>
+
+<div class="q"><h3>D5. addnums ★ <span class="src">CS 211 final, Dec 2002</span></h3>
+<p>Write a script <code>addnums</code> that takes any number of integers as command-line arguments and prints their sum.</p>
+<pre>$ ./addnums 4 10 -3
+11</pre></div>
+
+<div class="q"><h3>D6. Count files and directories ★ <span class="src">CS 2211 final, Apr 2014</span></h3>
+<p>Write a script that counts and prints the number of regular files and the number of subdirectories in the current directory.</p></div>
+
+<div class="q"><h3>D7. grantexec <span class="src">CS 211 final, Dec 2002</span></h3>
+<p>Write a script <code>grantexec</code> that gives the user read, write and execute permission on every regular file in the current directory that contains the line <code>#!/bin/sh</code>.</p></div>
+</section>
+
+</body></html>

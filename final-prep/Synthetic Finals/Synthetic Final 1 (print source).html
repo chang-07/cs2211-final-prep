@@ -1,0 +1,289 @@
+<!doctype html><html><head><meta charset="utf-8"><title>CS 2211 Synthetic Final 1</title><style>
+@page{size:letter;margin:.55in .6in}*{box-sizing:border-box}html,body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:10pt/1.38 Arial,Helvetica,sans-serif;color:#000;background:#fff}
+h1{font-size:17pt;margin:0 0 2pt}
+.sub{color:#555;margin:0 0 10pt}
+h2{font-size:12.5pt;margin:16pt 0 6pt;padding:0 0 2pt;color:var(--c);border-bottom:1.8pt solid var(--c);break-after:avoid}
+h3{font-size:10.5pt;margin:0 0 3pt;color:var(--c)}
+.q{margin:0 0 11pt;break-inside:avoid}
+.src{font-weight:400;color:#666;font-size:8.5pt;margin-left:4pt}
+p{margin:0 0 4pt}
+ul,ol{margin:0 0 4pt;padding-left:16pt}li{margin:0 0 1pt}
+code{font:9pt Menlo,monospace}
+pre{font:8.8pt/1.3 Menlo,monospace;margin:3pt 0 5pt;padding:3pt 0 3pt 8pt;border-left:2.4pt solid var(--c);background:color-mix(in srgb,var(--c) 6%,#fff);white-space:pre}
+.k{background:color-mix(in srgb,var(--c) 11%,#fff);padding:5pt 8pt;margin:0 0 8pt;border-radius:3pt}
+table{border-collapse:collapse;margin:3pt 0 5pt}td,th{border-bottom:.6pt solid #bbb;padding:2pt 12pt 2pt 0;text-align:left;vertical-align:top}th{color:var(--c)}
+ol.opt{list-style:none;padding-left:4pt;margin:2pt 0 0}ol.opt li{margin:0 0 1.5pt;padding-left:14pt;text-indent:-14pt}
+.mc{display:grid;grid-template-columns:1fr 1fr;column-gap:18pt}
+.mc .q{margin-bottom:10pt}
+.marks{float:right;font-weight:400;color:#666;font-size:9pt}
+</style></head><body>
+
+<h1>CS 2211 Final: Synthetic Exam 1</h1>
+<p class="sub">Practice exam written to match the real final. <b>3 hours.</b> Part A: 25 multiple choice × 2 marks = 50 (about 75 min). Part B: 5 short answers × 5 marks = 25 (about 105 min). Closed book: use only your handwritten sheet. Write answers on paper, then send them in chat for marking. GAUL is 64-bit: an <code>int</code> is 4 bytes and a pointer is 8 bytes.</p>
+
+<!-- ===================== PART A ===================== -->
+<section style="--c:#1d4ed8"><h2>Part A: Multiple choice (50 marks)</h2>
+<p>Each question is worth 2 marks. Each question has 4 options. Choose the best answer.</p>
+
+<div class="mc">
+
+<div class="q"><h3>1.</h3>
+<p>Your current working directory is <code>/home/user/proj/src</code>. The directory <code>/home/user/proj/docs</code> contains the file <code>notes.txt</code>. Which command copies <code>notes.txt</code> into your current working directory?</p>
+<ol class="opt"><li>a) <code>cp docs/notes.txt .</code></li><li>b) <code>cp ../docs/notes.txt .</code></li><li>c) <code>cp ../notes.txt docs</code></li><li>d) <code>cp ~/docs/notes.txt .</code></li></ol></div>
+
+<div class="q"><h3>2.</h3>
+<p>These commands run in an empty directory:</p>
+<pre>echo hi > a.txt
+ln a.txt b.txt
+ln -s a.txt c.txt
+rm a.txt</pre>
+<p>Which statement is true?</p>
+<ol class="opt"><li>a) <code>cat b.txt</code> and <code>cat c.txt</code> both print <code>hi</code>.</li><li>b) <code>cat b.txt</code> and <code>cat c.txt</code> both give an error.</li><li>c) <code>cat b.txt</code> gives an error. <code>cat c.txt</code> prints <code>hi</code>.</li><li>d) <code>cat b.txt</code> prints <code>hi</code>. <code>cat c.txt</code> gives an error.</li></ol></div>
+
+<div class="q"><h3>3.</h3>
+<p>What does the last command print?</p>
+<pre>echo one > f.txt
+echo two >> f.txt
+echo three > f.txt
+echo four >> f.txt
+cat f.txt</pre>
+<ol class="opt"><li>a) <code>three</code> and <code>four</code>, on 2 lines</li><li>b) <code>one</code>, <code>two</code>, <code>three</code> and <code>four</code>, on 4 lines</li><li>c) <code>four</code> only</li><li>d) <code>one</code> and <code>four</code>, on 2 lines</li></ol></div>
+
+<div class="q"><h3>4.</h3>
+<p>You run <code>chmod 754 run.sh</code>. Which permission string does <code>ls -l run.sh</code> show?</p>
+<ol class="opt"><li>a) <code>-rwxrw-r--</code></li><li>b) <code>-rwxr--r-x</code></li><li>c) <code>-rwxr-xr--</code></li><li>d) <code>-rw-r-xr--</code></li></ol></div>
+
+<div class="q"><h3>5.</h3>
+<p>Your umask is <code>027</code>. You create a new regular file with <code>touch new.txt</code>. What are its permissions?</p>
+<ol class="opt"><li>a) <code>rw-r-----</code></li><li>b) <code>rwxr-x---</code></li><li>c) <code>rw-rw-r--</code></li><li>d) <code>----w-rwx</code></li></ol></div>
+
+<div class="q"><h3>6.</h3>
+<p>The file <code>colors.txt</code> has these 6 lines, in this order: <code>red</code>, <code>red</code>, <code>blue</code>, <code>red</code>, <code>blue</code>, <code>blue</code>. What does this command print?</p>
+<pre>uniq colors.txt | wc -l</pre>
+<ol class="opt"><li>a) 2</li><li>b) 4</li><li>c) 6</li><li>d) 3</li></ol></div>
+
+<div class="q"><h3>7.</h3>
+<p>Which command prints the number of lines in <code>log.txt</code> that do <b>not</b> contain the word <code>error</code>?</p>
+<ol class="opt"><li>a) <code>grep -c error log.txt</code></li><li>b) <code>grep -v log.txt error</code></li><li>c) <code>wc -l log.txt | grep -v error</code></li><li>d) <code>grep -v -c error log.txt</code></li></ol></div>
+
+<div class="q"><h3>8.</h3>
+<p>Which line does this command match?</p>
+<pre>grep '^[0-9][0-9]*\.[0-9]$'</pre>
+<ol class="opt"><li>a) <code>3.14</code></li><li>b) <code>.5</code></li><li>c) <code>12.5</code></li><li>d) <code>12a5</code></li></ol></div>
+
+<div class="q"><h3>9.</h3>
+<p>A Bourne shell script contains these lines. What does it print?</p>
+<pre>x=5
+y=$((x * 2))
+echo '$y' "$y" y</pre>
+<ol class="opt"><li>a) <code>$y 10 y</code></li><li>b) <code>10 10 10</code></li><li>c) <code>$y 10 10</code></li><li>d) <code>10 10 y</code></li></ol></div>
+
+<div class="q"><h3>10.</h3>
+<p>The script <code>show.sh</code> is:</p>
+<pre>#!/bin/sh
+echo $#
+for i in "$@"
+do
+  echo "$i"
+done</pre>
+<p>You run <code>./show.sh one "two three" four</code>. How many lines does it print in total?</p>
+<ol class="opt"><li>a) 3</li><li>b) 4</li><li>c) 5</li><li>d) 6</li></ol></div>
+
+<div class="q"><h3>11.</h3>
+<p>The executable script <code>child.sh</code> contains only:</p>
+<pre>#!/bin/sh
+echo "a=$a b=$b"</pre>
+<p>In a new shell, you type these 3 commands. What does the last one print?</p>
+<pre>a=1
+export b=2
+./child.sh</pre>
+<ol class="opt"><li>a) <code>a=1 b=2</code></li><li>b) <code>a=$a b=$b</code></li><li>c) <code>a= b=2</code></li><li>d) <code>a=1 b=</code></li></ol></div>
+
+<div class="q"><h3>12.</h3>
+<p>Your current directory contains the executable program <code>prog</code>. When you type <code>prog</code>, the shell says "command not found". When you type <code>./prog</code>, it runs. What is the most likely reason?</p>
+<ol class="opt"><li>a) <code>prog</code> has no execute permission.</li><li>b) <code>prog</code> must be compiled again with <code>gcc -o</code>.</li><li>c) The shell only runs programs whose names end in <code>.out</code>.</li><li>d) The current directory is not in your <code>PATH</code>.</li></ol></div>
+
+<div class="q"><h3>13.</h3>
+<p>You made a new file <code>report.c</code> in your git repository. Which sequence records it in the local repository?</p>
+<ol class="opt"><li>a) <code>git commit -m "add"</code>, then <code>git add report.c</code></li><li>b) <code>git add report.c</code>, then <code>git commit -m "add"</code></li><li>c) <code>git push report.c</code></li><li>d) <code>git init report.c</code>, then <code>git push</code></li></ol></div>
+
+<div class="q"><h3>14.</h3>
+<p>What does this snippet print?</p>
+<pre>unsigned char c = 250;
+c = c + 10;
+printf("%d\n", c);</pre>
+<ol class="opt"><li>a) 4</li><li>b) 260</li><li>c) -6</li><li>d) Nothing. The program stops with an overflow error.</li></ol></div>
+
+<div class="q"><h3>15.</h3>
+<p>What does this snippet print?</p>
+<pre>int n = 2;
+switch (n) {
+  case 1: printf("a");
+  case 2: printf("b");
+  case 3: printf("c"); break;
+  default: printf("d");
+}</pre>
+<ol class="opt"><li>a) <code>b</code></li><li>b) <code>abc</code></li><li>c) <code>bc</code></li><li>d) <code>bcd</code></li></ol></div>
+
+<div class="q"><h3>16.</h3>
+<p>What are the values of <code>a</code> and <code>b</code> after the last line?</p>
+<pre>int a = 3, b = 8;
+int *p = &a, *q = &b;
+*p = *q;
+p = q;
+*p = 1;</pre>
+<ol class="opt"><li>a) a = 3, b = 1</li><li>b) a = 1, b = 8</li><li>c) a = 8, b = 8</li><li>d) a = 8, b = 1</li></ol></div>
+
+<div class="q"><h3>17.</h3>
+<p>What does this program print?</p>
+<pre>void f(int *x, int y) {
+  *x = *x + y;
+  y = 0;
+}
+int main(void) {
+  int a = 2, b = 5;
+  f(&a, b);
+  printf("%d %d\n", a, b);
+}</pre>
+<ol class="opt"><li>a) <code>2 5</code></li><li>b) <code>7 5</code></li><li>c) <code>7 0</code></li><li>d) <code>2 0</code></li></ol></div>
+
+<div class="q"><h3>18.</h3>
+<p>Given these declarations, which expression has the value 10?</p>
+<pre>int x = 10;
+int *p = &x;
+int **pp = &p;</pre>
+<ol class="opt"><li>a) <code>*pp</code></li><li>b) <code>&amp;p</code></li><li>c) <code>**pp</code></li><li>d) <code>pp</code></li></ol></div>
+
+<div class="q"><h3>19.</h3>
+<p>What does this snippet print?</p>
+<pre>int a[] = {10, 20, 30, 40};
+int *p = a + 1;
+printf("%d %d\n", *p + 2, *(p + 2));</pre>
+<ol class="opt"><li>a) <code>22 40</code></li><li>b) <code>30 40</code></li><li>c) <code>22 30</code></li><li>d) <code>12 30</code></li></ol></div>
+
+<div class="q"><h3>20.</h3>
+<p>On GAUL, what does this program print?</p>
+<pre>void f(int a[]) {
+  printf("%zu\n", sizeof(a));
+}
+int main(void) {
+  int arr[10];
+  printf("%zu ", sizeof(arr));
+  f(arr);
+}</pre>
+<ol class="opt"><li>a) <code>40 40</code></li><li>b) <code>10 8</code></li><li>c) <code>40 4</code></li><li>d) <code>40 8</code></li></ol></div>
+
+<div class="q"><h3>21.</h3>
+<p>What does this snippet print?</p>
+<pre>char s[20] = "hello";
+printf("%zu %zu\n", sizeof(s), strlen(s));</pre>
+<ol class="opt"><li>a) <code>6 5</code></li><li>b) <code>20 5</code></li><li>c) <code>20 6</code></li><li>d) <code>5 5</code></li></ol></div>
+
+<div class="q"><h3>22.</h3>
+<p>The user types <code>cat</code> and presses Enter. What does this snippet print?</p>
+<pre>char buf[10];
+fgets(buf, 10, stdin);
+printf("%zu\n", strlen(buf));</pre>
+<ol class="opt"><li>a) 3</li><li>b) 10</li><li>c) 4</li><li>d) 9</li></ol></div>
+
+<div class="q"><h3>23.</h3>
+<p><code>s</code> is a <code>const char *</code> that points to a string. Which code correctly makes a new copy of the string?</p>
+<ol class="opt"><li>a) <code>char *d = malloc(strlen(s));</code><br><code>strcpy(d, s);</code></li><li>b) <code>char *d = malloc(sizeof(s));</code><br><code>strcpy(d, s);</code></li><li>c) <code>char *d = s;</code></li><li>d) <code>char *d = malloc(strlen(s) + 1);</code><br><code>if (d != nullptr) strcpy(d, s);</code></li></ol></div>
+
+<div class="q"><h3>24.</h3>
+<p>What does the command <code>gcc -c main.c</code> do?</p>
+<ol class="opt"><li>a) It compiles <code>main.c</code> into <code>main.o</code>, and does not link.</li><li>b) It compiles and links <code>main.c</code> into an executable named <code>a.out</code>.</li><li>c) It compiles and links <code>main.c</code> into an executable named <code>main</code>.</li><li>d) It checks <code>main.c</code> for errors only, and makes no file.</li></ol></div>
+
+<div class="q"><h3>25.</h3>
+<p>What does this program print?</p>
+<pre>int g = 5;
+void f(void) {
+  int g = 2;
+  g++;
+}
+int main(void) {
+  f();
+  g++;
+  printf("%d\n", g);
+}</pre>
+<ol class="opt"><li>a) 3</li><li>b) 5</li><li>c) 6</li><li>d) 7</li></ol></div>
+
+</div></section>
+
+<!-- ===================== PART B ===================== -->
+<section style="--c:#be123c;break-before:page"><h2>Part B: Short answers (25 marks)</h2>
+<p>Each question is worth 5 marks. Write your answers on paper.</p>
+
+<div class="q"><h3>B1. Unix command sequence <span class="marks">5 marks</span></h3>
+<p>You are logged in to GAUL, in your home directory. Write one or more commands for each step. For steps 8 and 9, also show the output.</p>
+<ol><li>Make a directory <code>shop</code> with 2 subdirectories, <code>items</code> and <code>archive</code>.</li>
+<li>Go into <code>items</code>. Make the file <code>list.txt</code> that holds the line <code>eggs</code>.</li>
+<li>Add the line <code>bread</code> to the end of <code>list.txt</code>.</li>
+<li>Copy <code>list.txt</code> into <code>archive</code>, with the name <code>old.txt</code>. Do not leave <code>items</code>.</li>
+<li>Make a hard link <code>hard.txt</code> to <code>list.txt</code>, inside <code>archive</code>. Do not leave <code>items</code>.</li>
+<li>Make a symbolic link <code>soft.txt</code> to <code>list.txt</code>, inside <code>items</code>.</li>
+<li>Through <code>soft.txt</code>, add the line <code>milk</code> to the end of the file.</li>
+<li>With 1 command, go from <code>items</code> to <code>archive</code>. Print the contents of <code>hard.txt</code>, then of <code>old.txt</code>. <i>(show the output)</i></li>
+<li>Print the number of lines in <code>hard.txt</code>. <i>(show the output)</i></li>
+<li>Go back to your home directory. Make an archive <code>shop.tar</code> of the <code>shop</code> directory. Then list the contents of <code>shop.tar</code> without extracting it.</li></ol></div>
+
+<div class="q"><h3>B2. Shell script <span class="marks">5 marks</span></h3>
+<p>Write a Bourne shell (<code>sh</code>) script <code>bigmatch</code>. It takes exactly 1 command-line argument, a word.</p>
+<ul><li>If the number of arguments is not 1, print <code>Usage: bigmatch word</code> and exit with status 1.</li>
+<li>For each regular file in the current directory, count the lines that contain the word. If the count is more than 2, print the file name and the count, as in the example.</li>
+<li>At the end, print how many files were printed.</li>
+<li>Your script must work for file names that contain spaces.</li></ul>
+<pre>$ ./bigmatch error
+log1.txt: 4
+old log.txt: 3
+Total files: 2</pre></div>
+
+<div class="q"><h3>B3. C string functions <span class="marks">5 marks</span></h3>
+<p>Write 2 functions with these prototypes:</p>
+<pre>int first_space_position(const char* str);
+const char* longer_first_word(const char* str1, const char* str2);</pre>
+<p><b>first_space_position</b> scans <code>str</code> character by character until it finds a space <code>' '</code>.</p>
+<ul><li>If it finds a space, return the index of the first space.</li>
+<li>If <code>str</code> is a <code>nullptr</code>, return <code>-1</code>.</li>
+<li>If <code>str</code> has no space, return the length of the string (the whole string is 1 word).</li>
+<li><code>&lt;string.h&gt;</code> is already included, so you can use <code>strlen</code>.</li></ul>
+<p><b>longer_first_word</b> uses <code>first_space_position</code> to compare the first words of 2 strings.</p>
+<ul><li>If either string is a <code>nullptr</code>, return <code>nullptr</code>.</li>
+<li>Return a pointer to the string whose first word is longer.</li>
+<li>If the 2 first words have the same length, return <code>nullptr</code>.</li></ul>
+<pre>first_space_position("hello world")          → 5
+first_space_position("cat")                  → 3
+longer_first_word("hello world", "hi there") → points to "hello world"
+longer_first_word("cat dog", "dog")          → nullptr</pre></div>
+
+<div class="q"><h3>B4. Makefile <span class="marks">5 marks</span></h3>
+<p>All the <code>.c</code> and <code>.h</code> files are in the same directory as this makefile:</p>
+<pre>prog: main.o list.o io.o util.o
+	gcc -o prog main.o list.o io.o util.o
+util.o: util.c util.h
+	gcc -c util.c
+io.o: io.c io.h util.h
+	gcc -c io.c
+list.o: list.c list.h
+	gcc -c list.c
+main.o: main.c list.h io.h
+	gcc -c main.c
+clean:
+	rm -f *.o prog</pre>
+<ol type="a"><li><b>(2 marks)</b> List, in order, the commands that run for <code>make clean</code> and then <code>make</code>.</li>
+<li><b>(2 marks)</b> After a full build, you edit <code>util.h</code> and <code>list.c</code>. List, in order, the commands that run for <code>make</code>.</li>
+<li><b>(1 mark)</b> True or false: if you move the <code>clean</code> rule to the top of the makefile, then typing <code>make</code> deletes the <code>.o</code> files and <code>prog</code>. Explain why.</li></ol></div>
+
+<div class="q"><h3>B5. Full C program with an array <span class="marks">5 marks</span></h3>
+<p>Write a full C program, with the preprocessor directives. The length of the array is a macro <code>LEN</code> equal to 6. Write everything in <code>main</code>.</p>
+<ul><li>Ask the user for 6 integers on one line. Read them with <code>scanf</code> into an array <code>values</code>.</li>
+<li>Print the average of the values with 2 decimal places.</li>
+<li>Print how many values are greater than the average.</li></ul>
+<pre>Please enter 6 integers:
+3 5 8 1 9 6
+Average: 5.33
+Above average: 3</pre></div>
+
+</section>
+</body></html>

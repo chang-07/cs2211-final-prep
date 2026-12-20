@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 10. Debugging with gdb</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '10. Debugging with gdb (L12)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const STEPS = [
+ {t:'Why use a debugger?', l:'Big programs are hard to fix, mostly at run time ("Segmentation fault"). printf everywhere is slow. A debugger lets you go line by line.',
+  v:T(['A debugger lets you','']  ,[['start','your program with conditions you choose'],['pause','it at points you choose'],['inspect','variables while it runs'],['change','values while it runs']])},
+ {t:'Start gdb', l:'Compile with -g. This puts debug symbols (names, line numbers) in the executable. The file gets a little bigger.',
+  v:P('$ gcc -g leap.c -o leap\n$ gdb ./leap\nReading symbols from ./leap...\n(gdb)          <i>gdb waits for a command</i>') + '<p style="font-size:13px;color:var(--muted-foreground)">Without -g, gdb does not know your variable names or line numbers.</p>'},
+ {t:'Main gdb commands', l:'Set breakpoints first, then run. When the program stops, look at it.',
+  v:T(['Command','Does'],[['break 20','stop before line 20 runs'],['break leap','stop when function leap starts'],['run','start the program'],['print x','print an expression, once'],['display x','print x every time it stops'],['watch x','stop each time x CHANGES'],['list','show the source near here'],['info args','show the parameters'],['info locals','show the local variables'],['backtrace (bt)','show the chain of calls to here']])},
+ {t:'Check', l:'', q:[
+  ['Which gcc option adds debug symbols for gdb?',['-g','-Wall','-d','-debug'],'Without -g, gdb has no line numbers or variable names.'],
+  ['You want gdb to stop each time total changes. Which command?',['watch total','display total','print total','break total'],'watch stops on change. display only prints when you stop for another reason.'],
+  ['Which command shows the chain of function calls that led here?',['backtrace (bt)','list','info locals','finish'],'bt lists each function call, newest first.'],
+  ['Which shows the local variables of the current function?',['info locals','info args','list','display'],'info args shows the parameters.']]},
+ {t:'step vs next, finish vs continue', l:'These four commands move the program forward. Learn how each one is different.',
+  v:T(['Command','Does','Use it for'],[['step','run the line; ENTER a function call','your own functions'],['next','run the line; run calls WITHOUT entering','printf, scanf, code you trust'],['finish','run to the end of this function; stop in the caller and show the return value','when you only care about the result'],['continue','run to the next breakpoint','skip ahead, e.g. to the next loop pass']])},
+ {t:'Check', l:'', q:[
+  ['You stop at: printf("%s", leapyear(y) ? "leap" : "no"); Which command takes you INSIDE leapyear?',['step','next','continue','finish'],'step enters function calls. next runs them without entering.'],
+  ['You are inside a function. You want its return value and to go back to the caller. Which command?',['finish','continue','next','step'],'finish shows "Value returned is …".'],
+  ['You have a breakpoint in a loop. Which command goes to the next pass of the loop?',['continue','finish','step','list'],'continue runs until the next breakpoint.'],
+  ['The line calls scanf. Which command should you use?',['next','step','finish','watch'],'You do not want to go line by line through the library code.']]},
+ {t:'The program to debug', l:'leap.c, compiled with -g. Read the line numbers. The next two screens debug it.',
+  v:P(' 3 bool leap(unsigned y) {\n 4   bool r = !(y % 4) &&\n 5       ((y % 100) || !(y % 400));\n 6   return r;\n 7 }\n 8 int main(void) {\n 9   unsigned ys[] = {1900, 2024};\n10   for (int i = 0; i < 2; i++) {\n11     bool b = leap(ys[i]);\n12     printf("%u: %d\\n", ys[i], b);\n13   }\n14   return 0;\n15 }')},
+ {t:'Run it: gdb, part 1', l:'This is real gdb output. The Variables panel shows where the program is stopped.',
+  code:['(gdb) break 11','(gdb) run','(gdb) print ys[i]','(gdb) step','(gdb) bt','(gdb) info args','(gdb) finish'],
+  frames:[{at:0,o:'Breakpoint 1 at 0x1208:\n  file leap.c, line 11.\n',n:'Nothing runs yet.'},{at:1,s:{'stopped at':'main, line 11'},o:'Breakpoint 1, main () at leap.c:11\n11  bool b = leap(ys[i]);\n',n:'gdb stops BEFORE line 11 runs. It shows that line.'},{at:2,o:'$1 = 1900\n',n:'i is 0, so ys[i] is 1900. $1 is a history number.'},{at:3,s:{'stopped at':'leap, line 4'},o:'leap (y=1900) at leap.c:4\n4  bool r = !(y % 4) &&\n',n:'step ENTERS leap.'},{at:4,o:'#0 leap (y=1900) at leap.c:4\n#1 0x…218 in main () at leap.c:11\n',n:'#0 is where you are. #1 is the caller: main, line 11.'},{at:5,o:'y = 1900\n',n:'The parameters of leap.'},{at:6,s:{'stopped at':'main, line 11'},o:'Run till exit from #0 leap …\nValue returned is $2 = false\n',n:'finish runs the rest of leap. 1900 is not a leap year.'}]},
+ {t:'Run it: gdb, part 2', l:'Continue from part 1. You are back in main on line 11, with i = 0.',
+  code:['(gdb) next','(gdb) next','(gdb) continue','(gdb) print i','(gdb) info locals','(gdb) continue'],
+  frames:[{at:0,s:{'stopped at':'main, line 12'},o:'12  printf("%u: %d\\n", ys[i], b);\n',n:'Line 11 is done. b = false.'},{at:1,s:{'stopped at':'main, line 10'},o:'1900: 0\n10  for (int i = 0; …\n',n:'next runs printf without entering it. Now the loop does i++.'},{at:2,s:{'stopped at':'main, line 11'},o:'Breakpoint 1, main () at leap.c:11\n',n:'continue runs to the breakpoint again: the 2nd loop pass.'},{at:3,o:'$3 = 1\n'},{at:4,o:'b = false\ni = 1\nys = {1900, 2024}\n',n:'b still has its old value. Line 11 has not run yet.'},{at:5,s:{'stopped at':'(program ended)'},o:'2024: 1\n[Inferior 1 exited normally]\n',n:'No more breakpoints, so the program runs to the end.'}]},
+ {t:'Check', l:'', q:[
+  ['gdb stops at "Breakpoint 1 … line 11". Has line 11 run yet?',['No: gdb stops before the line runs','Yes','Only half of it','Only if it has a function call'],'That is why info locals showed the OLD b.'],
+  ['You are at line 11 (bool b = leap(ys[i]);). You type next. Where do you stop?',['Line 12, and leap has fully run','Line 4, inside leap','Line 10','The next breakpoint'],'next runs the whole call without entering it.'],
+  ['In bt output, what is #0?',['The function you are in now','main','The first breakpoint','The oldest call'],'#0 is the current frame. Higher numbers are callers.'],
+  ['You typed step on line 11 by mistake. How do you get back to main fast?',['finish','continue','next','run'],'finish runs to the end of leap and stops in main.']]},
+ {t:'Run it: find a segfault', l:'The program crashes. Run it in gdb. gdb stops at the crash, so bt and print show the cause.',
+  code:['$ ./seg','$ gdb ./seg','(gdb) run','(gdb) bt','(gdb) print a'],
+  frames:[{at:0,o:'Segmentation fault (core dumped)\n',n:'No line number. No clue.'},{at:1},{at:2,s:{'stopped at':'fill, line 4'},o:'Program received signal SIGSEGV,\nSegmentation fault.\n… in fill (a=0x0, n=3) at seg.c:4\n4      a[i] = i;\n',n:'gdb stops on the line that crashed.'},{at:3,o:'#0 … fill (a=0x0, n=3) at seg.c:4\n#1 … main () at seg.c:8\n',n:'main called fill on line 8.'},{at:4,o:'$1 = (int *) 0x0\n',n:'a is a null pointer. In main, int* p = NULL; was passed to fill. Found it.'}]},
+ {t:'Check', l:'', q:[
+  ['Your program says only "Segmentation fault". What is the fastest way to find the line?',['Compile with -g, run it in gdb, then type bt','Add printf after every line','Compile with -Wall only','Use make clean'],'gdb stops at the crash and bt shows the call chain.'],
+  ['gdb shows "fill (a=0x0, n=3)". What does a=0x0 tell you?',['a is a null pointer','a is the number 0 in an array','n is wrong','The array is empty'],'0x0 is the address 0: NULL.'],
+  ['Which command runs the program in gdb from the start?',['run','start main','continue','go'],'continue only works after the program has started.'],
+  ['print x vs display x: what is different?',['display prints x again at every stop','print is faster','display changes x','There is no difference'],'print shows the value once.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

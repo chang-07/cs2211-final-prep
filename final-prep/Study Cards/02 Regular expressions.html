@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 2. Regular expressions</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '2. Regular expressions (L20)';
+const P = s => '<pre>' + s + '</pre>';
+const M = (pat, rows) => `<table><tr><th colspan="2">grep '${pat}'</th></tr>` + rows.map(([t,ok,why]) => `<tr><td>${t || '(empty line)'}</td><td style="font-family:var(--font-sans)">${ok ? '✓' : '✗'}${why ? ' ' + why : ''}</td></tr>`).join('') + '</table>';
+const STEPS = [
+ {t:'What is a regular expression?', l:'A regex is a pattern that describes text. grep reads a file and prints every line that matches the pattern.',
+  v:P("$ <b>grep 'ing' words</b>\nsing\nkingdom    <i>← has ing in the middle</i>\nring\n\nGoal: only words that END in ing?\nA plain string cannot say that. A regex can.")},
+ {t:'A match can be anywhere', l:'grep only needs the pattern somewhere in the line. The rest of the line can be anything.',
+  v:M('cat',[['cat',1],['concatenate',1,'(conCATenate)'],['scatter',1],['dog',0]])},
+ {t:'Anchors: ^ and $', l:'^ means the start of the line. $ means the end of the line. They pin the pattern to one place.',
+  v:M('^cat',[['catalog',1],['bobcat',0,'not at start']]) + M('ing$',[['sing',1],['kingdom',0,'not at end']]) + P("'^cat$'  only the line: cat\n'^$'     an empty line")},
+ {t:'Check', l:'', q:[
+  ["Which line does grep '^the' match?",['then','bathe','other','The'],'bathe and other have "the" but not at the start. Case matters, so The does not match.'],
+  ["What does grep '^$' file print?",['The empty lines','Every line','Lines with a $','Nothing ever'],'Start, then end right away: the line has nothing in it.'],
+  ["Which line does grep 'ed$' match?",['tired','edit','reedy','ED'],'ed must be the last two characters of the line.']]},
+ {t:'Brackets: one character from a set', l:'[ ] matches exactly ONE character from the list. A dash gives a range. ^ just after [ means NOT.',
+  v:'<table><tr><th>Pattern</th><th>Matches one character that is…</th></tr><tr><td>[abc]</td><td style="font-family:var(--font-sans)">a or b or c</td></tr><tr><td>[a-z]</td><td style="font-family:var(--font-sans)">any lowercase letter</td></tr><tr><td>[0-9]</td><td style="font-family:var(--font-sans)">any digit</td></tr><tr><td>[^abc]</td><td style="font-family:var(--font-sans)">anything EXCEPT a, b, c</td></tr><tr><td>[^A-Z]</td><td style="font-family:var(--font-sans)">anything except uppercase</td></tr></table>'},
+ {t:'Brackets: examples', l:'Read each bracket as one slot. Here [bch] is one slot, then a, then t.',
+  v:M('^[bch]at',[['bat',1],['cattle',1],['that',0,'starts with t']]) + M('in[get]$',[['sing',1],['mine',1],['print',1],['inch',0]])},
+ {t:'Check', l:'', q:[
+  ["Which line does grep '[bch]at' match? (No ^ this time.)",['chat','cot','at','bt'],'chat contains "hat". Without ^, the match can start anywhere.'],
+  ['What does [^0-9] match?',['One character that is not a digit','A digit at the start of the line','Zero or more digits','The text ^0-9'],'^ right after [ means NOT. Outside brackets, ^ means start of line.'],
+  ["Which line does grep '^[A-Z]' match?",['Hello','hello','1Hello',' Hello'],'The first character must be an uppercase letter. A space is not uppercase.']]},
+ {t:'Repetition', l:'. is any one character. The other symbols repeat the thing just before them. In basic grep, ? + { } need a backslash.',
+  v:'<table><tr><th>BRE</th><th>Means</th></tr><tr><td>.</td><td style="font-family:var(--font-sans)">any one character</td></tr><tr><td>x*</td><td style="font-family:var(--font-sans)">x, 0 or more times</td></tr><tr><td>x\\?</td><td style="font-family:var(--font-sans)">x, 0 or 1 time</td></tr><tr><td>x\\+</td><td style="font-family:var(--font-sans)">x, 1 or more times</td></tr><tr><td>x\\{2,4\\}</td><td style="font-family:var(--font-sans)">x, 2 to 4 times</td></tr><tr><td>x\\{3\\}</td><td style="font-family:var(--font-sans)">x, exactly 3 times</td></tr></table>'},
+ {t:'Repetition: examples', l:'. needs exactly one character. * can match zero times, so it can match nothing.',
+  v:M('^a.b$',[['axb',1],['a.b',1],['ab',0,'no char between'],['axxb',0,'two chars']]) + M('^a*b$',[['b',1,'zero a'],['aaab',1],['aac',0]]) + P("'.*'  matches anything, even an empty line")},
+ {t:'Check', l:'', q:[
+  ["Which line does grep '^a.c$' match?",['abc','ac','abbc','a.cc'],'. is exactly one character. ac has none. abbc has two.'],
+  ["Which words does grep '^colou\\?r$' match?",['color and colour','only colour','only color','colouur'],'\\? means the u appears 0 or 1 time.'],
+  ["Which line does grep '^x*y$' match?",['y','x','xyx','yy'],'x* can be zero x. Then one y, then the end.']]},
+ {t:'Run a match', l:'Practice exam Q4: does ^[A-Z][a-z]*[0-9]$ match Room5? Go one piece at a time.',
+  code:['^          start of line','[A-Z]      one uppercase','[a-z]*     0+ lowercase','[0-9]      one digit','$          end of line'],
+  frames:[{at:0,s:{line:'Room5',used:'(none)'},n:'Start at the first character, R.'},{at:1,s:{used:'R'},n:'R is uppercase. ✓'},{at:2,s:{used:'R | oom'},n:'* takes o, o, m. It stops at 5, which is not lowercase.'},{at:3,s:{used:'R | oom | 5'},n:'5 is a digit. ✓'},{at:4,o:'Room5 ✓ match\n',n:'No characters are left, so this is the end of the line. ✓'}]},
+ {t:'Check', l:'', q:[
+  ['Which line does ^[A-Z][a-z]*[0-9]$ match?',['Room5','room5','Room55','ROOM5'],'room5: r is not uppercase. Room55: one digit, then $ fails. ROOM5: O is not lowercase.'],
+  ['Does ^[A-Z][a-z]*[0-9]$ match A7?',['Yes: [a-z]* matches zero letters','No: it needs a lowercase letter','No: A7 is too short','Only with grep -E'],'* allows zero times. A, then no letters, then 7.']]},
+ {t:'Groups and backreferences', l:'\\( \\) saves what matched. \\1 must match the SAME text again. \\2 is the second group.',
+  v:P("^\\(.\\)\\(.\\)\\2\\1$     4-letter palindromes\n\nabba:\n  \\(.\\)  saves a  → \\1 = a\n  \\(.\\)  saves b  → \\2 = b\n  \\2     must be b ✓\n  \\1     must be a ✓") + P("^\\(a\\).*\\1$   starts AND ends with a\n  area ✓   apple ✗")},
+ {t:'Extended regex: grep -E', l:'grep -E (ERE) uses the same ideas with fewer backslashes. | means OR. Classes like [[:digit:]] work in both.',
+  v:'<table><tr><th>BRE (grep)</th><th>ERE (grep -E)</th></tr><tr><td>a\\+  a\\?</td><td>a+  a?</td></tr><tr><td>a\\{2,3\\}</td><td>a{2,3}</td></tr><tr><td>\\(an\\)</td><td>(an)</td></tr><tr><td>cat\\|dog</td><td>cat|dog</td></tr></table>' + P('[[:alpha:]] letter   [[:digit:]] digit\n[[:upper:]] A–Z      [[:space:]] whitespace')},
+ {t:'Check', l:'', q:[
+  ["What is the ERE version of grep 'a\\{2,3\\}'?",["grep -E 'a{2,3}'","grep -E 'a\\{2,3\\}'","grep -E 'a[2,3]'","grep -E 'a(2,3)'"],'ERE drops the backslashes before { }.'],
+  ["Which word does grep '^\\(a\\).*\\1$' match?",['area','apple','banana','a1b'],'\\1 repeats the saved a, so the word starts and ends with a.'],
+  ["What does grep -E '(an){2}' match?",['Lines that contain anan','Lines with a or n twice','Lines with an at the start','The text (an){2}'],'( ) groups an. {2} repeats the group: anan.']]},
+ {t:'Always use single quotes', l:'The shell expands * and [ ] BEFORE grep runs. Single quotes pass the pattern to grep unchanged.',
+  v:P("grep '[uU]nix' f.txt   <b>✓</b> searches f.txt\n\ngrep [uU]nix f.txt\n  → a file named Unix exists, so the shell\n    makes it: grep Unix f.txt\n  ✗ now Unix is the pattern")},
+ {t:'grep options', l:'These options change what grep prints.',
+  v:'<table><tr><th>Option</th><th>Does</th></tr><tr><td>-c</td><td style="font-family:var(--font-sans)">count the matching lines</td></tr><tr><td>-i</td><td style="font-family:var(--font-sans)">ignore upper/lower case</td></tr><tr><td>-v</td><td style="font-family:var(--font-sans)">print lines that do NOT match</td></tr><tr><td>-q</td><td style="font-family:var(--font-sans)">print nothing, exit code only</td></tr><tr><td>-A 2 / -B 2 / -C 2</td><td style="font-family:var(--font-sans)">2 lines after / before / both</td></tr><tr><td>-E / -F</td><td style="font-family:var(--font-sans)">extended regex / plain text</td></tr></table>'},
+ {t:'Check', l:'', q:[
+  ["What does grep -v '^$' notes.txt print?",['Every line that is not empty','Only the empty lines','The number of empty lines','Nothing'],'-v flips the match: lines that do NOT match ^$.'],
+  ["What does grep -c 'error' log.txt print?",['The number of lines that contain error','Each line that contains error','The number of times error appears','Nothing'],'-c counts LINES. A line with error twice counts once.'],
+  ["Which command matches Error, ERROR and error?",["grep -i 'error' log.txt","grep -v 'error' log.txt","grep -c 'error' log.txt","grep -E 'error' log.txt"],'-i ignores case.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

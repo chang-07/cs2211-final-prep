@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 6. Pointers</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '6. Pointers (L15)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const BOX = (name, val, addr, hot) => `<div style="text-align:center;font-size:12px;color:var(--muted-foreground)"><div style="font-family:var(--font-mono);font-size:16px;color:var(--foreground);border:${hot?2:1}px solid ${hot?'var(--primary)':'var(--border)'};border-radius:6px;padding:8px 14px;min-width:54px">${val}</div>${name}${addr ? `<br>at ${addr}` : ''}</div>`;
+const ARROW = '<div style="font-size:22px;color:var(--primary)">──→</div>';
+const STEPS = [
+ {t:'Memory is numbered boxes', l:'Memory is a long row of bytes. Each byte has a number: its address. A variable can use several bytes. Its address is its FIRST byte.',
+  v:T(['Address','Contents'],[['2000','x, byte 1  ← address of x'],['2001','x, byte 2'],['2002','x, byte 3'],['2003','x, byte 4'],['2004','the next variable']]) + P('int x = 7;    address of x = 2000')},
+ {t:'A pointer stores an address', l:'A pointer is a variable whose value is an address. We say it "points to" the variable at that address.',
+  v:BOX('ptr','2000','',1) + ARROW + BOX('x','7','2000')},
+ {t:'Declaring pointers', l:'Put * in the declaration. int* p can point only to ints. Watch out: the * belongs to ONE name only.',
+  v:P('int* ptr;          <i>ptr: pointer to int</i>\ndouble* d;         <i>d: pointer to double</i>\n\nint a, b, *c, *p;  <i>a, b: int   c, p: int*</i>\nint* x, y;         <i>x: int*   y: just int!</i>')},
+ {t:'Check', l:'', q:[
+  ['int* a, b; What type is b?',['int','int*','int**','Compile error'],'The * applies only to a. Write int *a, *b; for two pointers.'],
+  ['Which line declares TWO pointers to int?',['int *p, *q;','int* p, q;','int p, *q;','int *p, q*;'],'Each pointer name needs its own *.'],
+  ['double* d; What can d point to?',['A double','Any type','An int','Only arrays'],'A pointer points to one type: its referenced type.']]},
+ {t:'& and *', l:'&x gives the address of x. *p gives the thing p points to. A new pointer points nowhere, so set it before use.',
+  v:T(['Code','Means'],[['&x','address of x (2000)'],['*p','the object p points to'],['int* p = &x;','p now points to x'],['int* p = nullptr;','points to nothing (safe)'],['*&x','same as x: they cancel']])},
+ {t:'Run it: aliasing', l:'When ptr points to s, *ptr is another name (an alias) for s. Change one and you change the other.',
+  code:['int s = 1999, d = 2001;','int* ptr = &s;','s = 2000;','printf("%d\\n", *ptr);','ptr = &d;','*ptr = 2002;','printf("%d %d\\n", s, d);'],
+  frames:[{at:0,s:{s:'1999',d:'2001'}},{at:1,s:{ptr:'→ s'},n:'ptr holds the address of s.'},{at:2,s:{s:'2000'},n:'Change s directly.'},{at:3,o:'2000\n',n:'*ptr follows ptr to s, so it sees the new value.'},{at:4,s:{ptr:'→ d'},n:'Now ptr points to d. s is not changed.'},{at:5,s:{d:'2002'},n:'*ptr = 2002 writes into d, through the pointer.'},{at:6,o:'2000 2002\n',n:'s kept 2000. d changed through ptr.'}]},
+ {t:'Check', l:'', q:[
+  ['int a = 5; int* p = &a; *p = 10; printf("%d", a); prints?',['10','5','15','Compile error'],'*p is a, so *p = 10 sets a to 10.'],
+  ['int x = 4; int* p = &x; What is *&x?',['4','The address of x','p','Compile error'],'& and * cancel out.'],
+  ['int* p; *p = 5; What is wrong?',['p was never set, so it points to unknown memory','Nothing','*p needs &','5 is not a pointer'],'Always set a pointer first: to &x, to malloc memory, or to nullptr.']]},
+ {t:'The two jobs of *', l:'In a DECLARATION, * means "is a pointer". In an EXPRESSION, * means "follow the pointer". The types must match.',
+  v:P('int x = 1, y = 2;\nint* p = &x;   <b>✓</b> declaration: p gets &x\n\n*p = y;        <b>✓</b> int = int\np = &y;        <b>✓</b> int* = int*\n*p = &y;       ✗ int = int*  TYPE ERROR\n\nprintf("%p", (void*)p); <i>an address</i>')},
+ {t:'Run it: *q = *p vs q = p', l:'*q = *p copies a VALUE. q = p copies an ADDRESS, so q then points where p points.',
+  code:['int a = 1, b = 2;','int* p = &a;','int* q = &b;','*q = *p;','*p = 3;','printf("%d %d\\n", a, b);'],
+  frames:[{at:0,s:{a:'1',b:'2'}},{at:1,s:{p:'→ a'}},{at:2,s:{q:'→ b'}},{at:3,s:{b:'1'},n:'Copy the value at p (1) into the place q points to (b). p and q still point to different places.'},{at:4,s:{a:'3'},n:'Write 3 into a. b keeps 1.'},{at:5,o:'3 1\n'}]},
+ {t:'Check', l:'', q:[
+  ['Same start, but line 4 is q = p; instead of *q = *p;. What prints?',['3 2','3 1','3 3','1 2'],'q = p only changes where q points. b is never touched.'],
+  ['int x = 1, y = 2; int* p = &x; Which line is a type error?',['*p = &y;','p = &y;','*p = y;','p = *&p;'],'*p is an int, and &y is an int*.'],
+  ['How do you print the address in p?',['printf("%p", (void*)p);','printf("%d", p);','printf("%p", *p);','printf("%s", p);'],'%p prints an address. It expects a void*.']]},
+ {t:'Why functions need pointers', l:'C passes arguments BY VALUE: the function gets copies. Changing a copy does not change your variable.',
+  v:P('void decompose(double x,\n          long ip, double fp)\n{\n    ip = (long) x;     <i>changes the COPY</i>\n    fp = x - ip;\n}\n\ndecompose(3.14159, i, d);\n<i>i and d are NOT changed</i>')},
+ {t:'Run it: pass addresses', l:'Pass &i and &d. Then the function can write into YOUR variables through the pointers.',
+  code:['long i; double d;','decompose(3.14159, &i, &d);','','void decompose(double x,','      long* ip, double* fp) {','  *ip = (long) x;','  *fp = x - *ip;','}'],
+  frames:[{at:0,s:{i:'?',d:'?'}},{at:1,n:'Pass the addresses of i and d.'},{at:4,s:{x:'3.14159',ip:'→ i',fp:'→ d'},n:'ip points to i. fp points to d.'},{at:5,s:{i:'3'},n:'(long) cuts off the fraction. *ip = 3 writes into i.'},{at:6,s:{d:'0.14159'},n:'*fp writes into d.'},{at:7,n:'Back in the caller: i = 3 and d = 0.14159.'}]},
+ {t:'Now scanf makes sense', l:'scanf must store into your variable, so it needs its address. A pointer already IS an address, so it needs no &.',
+  v:P('int n, *p = &n;\nscanf("%d", &n);    <b>✓</b>\nscanf("%d", p);     <b>✓</b> p = &n\nscanf("%d", *&p);   <b>✓</b> same as p\nscanf("%d", n);     ✗ passes the VALUE of n\n                    <i>scanf writes to a random address</i>')},
+ {t:'Run it: swap', l:'This is the classic pointer function. It swaps the values of two variables in the caller.',
+  code:['double a = 1.5, b = 9.0;','double_swap(&a, &b);','','void double_swap(double* p0,','                 double* p1) {','  double tmp = *p0;','  *p0 = *p1;','  *p1 = tmp;','}'],
+  frames:[{at:0,s:{a:'1.5',b:'9.0'}},{at:1},{at:4,s:{p0:'→ a',p1:'→ b'}},{at:5,s:{tmp:'1.5'},n:'Save the value at p0.'},{at:6,s:{a:'9.0'},n:'Copy b\'s value into a.'},{at:7,s:{b:'1.5'},n:'Put the saved value into b.'},{at:8,n:'a = 9.0, b = 1.5. Swapped.'}]},
+ {t:'const pointers and returning pointers', l:'const int* p: the function can read *p but not change it. Never return the address of a local variable: it dies when the function ends.',
+  v:P('void show(const int* p);\n<i>// in show: *p = 1 → compile error</i>\n\nint* max(int* a, int* b) {\n    return (*a > *b) ? a : b; <b>✓</b>\n}\n\nint* bad(void) {\n    int x = 5;\n    return &x;  ✗ x is gone!\n}\n\n&a[i]   <i>pointer to element i of array a</i>')},
+ {t:'Check', l:'', q:[
+  ['int n; int* p = &n; Which scanf call is WRONG?',['scanf("%d", n);','scanf("%d", &n);','scanf("%d", p);','scanf("%d", *&p);'],'n is a value, not an address.'],
+  ['A function only READS an int through a pointer. Best parameter?',['const int* p','int* p','int p*','int& p'],'const stops the function from changing *p.'],
+  ['Why does swap(double a, double b) (no pointers) fail?',['It swaps copies, not the caller\'s variables','double cannot be swapped','It needs a return value of 2','It is a syntax error'],'Pass by value gives the function copies.'],
+  ['int* f(void) { int x = 3; return &x; } What is wrong?',['x stops existing when f returns','Nothing','It should return x','It needs malloc for x to be an int'],'The pointer would dangle. Use static or malloc instead.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

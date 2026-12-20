@@ -1,0 +1,153 @@
+<!doctype html><html><head><meta charset="utf-8"><title>CS 2211 Synthetic Final 2 - Answer Key</title><style>
+@page{size:letter;margin:.55in .6in}*{box-sizing:border-box}html,body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:10pt/1.38 Arial,Helvetica,sans-serif;color:#000;background:#fff}
+h1{font-size:17pt;margin:0 0 2pt}
+.sub{color:#555;margin:0 0 10pt}
+h2{font-size:12.5pt;margin:16pt 0 6pt;padding:0 0 2pt;color:var(--c);border-bottom:1.8pt solid var(--c);break-after:avoid}
+h3{font-size:10.5pt;margin:0 0 3pt;color:var(--c)}
+.q{margin:0 0 11pt;break-inside:avoid}
+p{margin:0 0 4pt}
+ul,ol{margin:0 0 4pt;padding-left:16pt}li{margin:0 0 1pt}
+code{font:9pt Menlo,monospace}
+pre{font:8.8pt/1.3 Menlo,monospace;margin:3pt 0 5pt;padding:3pt 0 3pt 8pt;border-left:2.4pt solid var(--c);background:color-mix(in srgb,var(--c) 6%,#fff);white-space:pre;break-inside:avoid}
+.k{background:color-mix(in srgb,var(--c) 11%,#fff);padding:5pt 8pt;margin:0 0 8pt;border-radius:3pt}
+table{border-collapse:collapse;margin:3pt 0 5pt;width:100%}td,th{border-bottom:.6pt solid #bbb;padding:2pt 10pt 2pt 0;text-align:left;vertical-align:top}th{color:var(--c)}
+td.n{width:22pt;font-weight:700}td.l{width:22pt;font-weight:700;color:var(--c)}
+.pb{break-before:page}
+</style></head><body>
+
+<h1>CS 2211 Synthetic Final 2: Answer Key</h1>
+<p class="sub">Every C answer was compiled and run (C23 mode). Every shell and Unix answer was run in a temporary folder. Count 2 marks for each correct MC answer. Mark Part B with the 5-mark guides.</p>
+
+<section style="--c:#1d4ed8"><h2>Part A: Multiple choice</h2>
+<div class="k"><b>Letters:</b> 1 B · 2 C · 3 A · 4 D · 5 B · 6 C · 7 A · 8 D · 9 C · 10 B · 11 A · 12 D · 13 B · 14 C · 15 D · 16 A · 17 C · 18 B · 19 D · 20 A · 21 C · 22 B · 23 D · 24 A · 25 C</div>
+<table>
+<tr><th>#</th><th>Ans</th><th>Why</th></tr>
+<tr><td class="n">1</td><td class="l">B</td><td><code>docs</code> is beside <code>src</code>, not inside it, so go up 1 level with <code>../docs</code>. Option a creates a file named <code>docs</code> inside <code>src</code>.</td></tr>
+<tr><td class="n">2</td><td class="l">C</td><td>A hard link is a second name for the same inode. <code>rm a.txt</code> removes 1 name only. The data stays while <code>b.txt</code> exists.</td></tr>
+<tr><td class="n">3</td><td class="l">A</td><td>Files start at 666. Remove the umask bits 027: 666 → 640 = <code>rw-r-----</code>. New files never get <code>x</code> from umask.</td></tr>
+<tr><td class="n">4</td><td class="l">D</td><td><code>g+w</code> adds write for the group: <code>rw-</code>. <code>o-r</code> removes read for others: <code>---</code>. The owner part does not change.</td></tr>
+<tr><td class="n">5</td><td class="l">B</td><td>Redirections work left to right. <code>2&gt;&amp;1</code> sends stderr to where stdout goes NOW (the screen). Then <code>&gt; out.txt</code> moves only stdout.</td></tr>
+<tr><td class="n">6</td><td class="l">C</td><td><code>uniq</code> removes only ADJACENT repeats. No 2 equal lines are next to each other, so all 4 lines stay. (Use <code>sort | uniq</code> to get 2.)</td></tr>
+<tr><td class="n">7</td><td class="l">A</td><td>Exactly 3 digits, a dash, exactly 4 digits, and nothing else (<code>^</code> and <code>$</code>).</td></tr>
+<tr><td class="n">8</td><td class="l">D</td><td><code>\(.\)</code> saves the first character. <code>\1</code> must be the same character at the end. <code>radar</code> starts and ends with <code>r</code>. <code>a</code> fails because it needs at least 2 characters.</td></tr>
+<tr><td class="n">9</td><td class="l">C</td><td>The quotes make <code>"two three"</code> 1 argument. The arguments are: one · two three · four.</td></tr>
+<tr><td class="n">10</td><td class="l">B</td><td>Single quotes keep the text exactly. Double quotes expand <code>$x</code>.</td></tr>
+<tr><td class="n">11</td><td class="l">A</td><td><code>[</code> is a command, so it needs a space after it, and <code>]</code> needs a space before it. Option d tests the text <code>1</code>, not the argument (no <code>$</code>).</td></tr>
+<tr><td class="n">12</td><td class="l">D</td><td>A child process sees only exported variables. <code>A</code> was not exported.</td></tr>
+<tr><td class="n">13</td><td class="l">B</td><td><code>git add</code> copies the file into the staging area at that moment. <code>git commit</code> records the staging area, not the working file.</td></tr>
+<tr><td class="n">14</td><td class="l">C</td><td>With mixed signedness, <code>i</code> is converted to unsigned. <code>-1</code> becomes 4294967295, which is not less than 1.</td></tr>
+<tr><td class="n">15</td><td class="l">D</td><td>It jumps to <code>case 2</code> (n = 2). With no <code>break</code>, it falls into <code>case 3</code> (n = 5). Then <code>break</code>.</td></tr>
+<tr><td class="n">16</td><td class="l">A</td><td><code>*p = *q + 1</code> sets a = 9. <code>p = q</code> moves the arrow to b. <code>*p = 2</code> sets b = 2.</td></tr>
+<tr><td class="n">17</td><td class="l">C</td><td><code>x</code> is a copy, so <code>a</code> does not change. <code>y</code> is an arrow to <code>b</code>, so <code>b</code> becomes 2.</td></tr>
+<tr><td class="n">18</td><td class="l">B</td><td><code>*pp = &amp;y</code> changes <code>p</code> to point at y. <code>**pp = 10</code> sets y = 10. x stays 4. <code>*p</code> is y = 10.</td></tr>
+<tr><td class="n">19</td><td class="l">D</td><td><code>p</code> points at 20. <code>*p + 1</code> = (20) + 1 = 21. <code>*(p + 2)</code> = the element 2 after 20 = 40.</td></tr>
+<tr><td class="n">20</td><td class="l">A</td><td>Pointer subtraction counts elements, not bytes: 4 − 1 = 3.</td></tr>
+<tr><td class="n">21</td><td class="l">C</td><td><code>sizeof(s)</code> is the array: 5 letters + <code>'\0'</code> = 6. <code>sizeof(t)</code> is a pointer = 8. <code>strlen</code> does not count <code>'\0'</code> = 5.</td></tr>
+<tr><td class="n">22</td><td class="l">B</td><td><code>a == b</code> compares 2 addresses, and 2 arrays never have the same address. Use <code>strcmp(a, b) == 0</code> to compare text.</td></tr>
+<tr><td class="n">23</td><td class="l">D</td><td>A copy needs 1 byte more than <code>strlen</code> for the <code>'\0'</code>. <code>sizeof(s)</code> is the size of a pointer (8).</td></tr>
+<tr><td class="n">24</td><td class="l">A</td><td>Include guards stop a header's contents from being included twice in the same translation unit (Lecture 13).</td></tr>
+<tr><td class="n">25</td><td class="l">C</td><td>Only <code>main.o</code> lists <code>util.h</code>, so only <code>main.c</code> compiles again. <code>main.o</code> is now new, so <code>prog</code> links again.</td></tr>
+</table>
+</section>
+
+<section style="--c:#be123c"><h2>Part B: Model answers and marking guides</h2>
+
+<div class="q"><h3>B1. Unix command sequence</h3>
+<pre>1. mkdir -p site/pages site/backup
+   cd site/pages
+   echo "Home" &gt; index.html
+   echo "About" &gt;&gt; index.html
+
+2. ln -s index.html current.html
+   cp index.html ../backup/old.html
+
+3. mv ../backup/old.html ../backup/v1.html
+   chmod 444 ../backup/v1.html          (or: chmod a-w ../backup/v1.html)
+
+4. cat current.html          →  Home
+                                About
+                                Contact
+   cat ../backup/v1.html     →  Home
+                                About
+   wc -l current.html        →  3 current.html
+
+5. cd ~                      (or: cd ../..)
+   tar -cvf site.tar site
+   tar -tf site.tar
+   mkdir restore
+   cd restore
+   tar -xvf ../site.tar</pre>
+<p><b>Marks (1 for each step):</b> 1: <code>mkdir -p</code> with both paths, <code>&gt;</code> then <code>&gt;&gt;</code>. · 2: <code>ln -s EXISTING NEW</code> order, <code>../backup</code>. · 3: <code>mv</code> with <code>../backup/</code> on both names, a correct <code>chmod</code>. · 4: all 3 outputs (½ if 2 of 3). · 5: <code>-cvf</code>, <code>-tf</code>, and <code>../site.tar</code> in the extract.</p>
+<p><b>Traps:</b> <code>ln -s current.html index.html</code> (wrong order). <code>cp index.html backup/old.html</code> (backup is beside pages, not inside). The link sees the new line, but the copy does not. <code>wc -l FILE</code> prints the name too. <code>tar -xvf site.tar</code> inside <code>restore</code> fails, because the archive is 1 level up.</p></div>
+
+<div class="q"><h3>B2. linecount</h3>
+<pre>#!/bin/sh
+total=0
+dirs=0
+for f in "$@"
+do
+  if [ -f "$f" ]
+  then
+    n=`wc -l &lt; "$f"`
+    total=$((total + n))
+  elif [ -d "$f" ]
+  then
+    dirs=$((dirs + 1))
+  else
+    echo "$f: not found"
+  fi
+done
+echo "total lines: $total"
+echo "directories: $dirs"</pre>
+<p><b>Marks:</b> 1: <code>#!/bin/sh</code>, both counters set to 0 before the loop. · 1: <code>for f in "$@"</code> and <code>"$f"</code> quoted everywhere. · 1: correct <code>[ -f ]</code> / <code>elif [ -d ]</code> / <code>else</code> with spaces, <code>then</code>, <code>fi</code>. · 1: the line count added correctly (<code>wc -l &lt; "$f"</code> in backticks, then <code>$(( ))</code>). · 1: the totals printed after <code>done</code>, <code>do</code>/<code>done</code> matched.</p>
+<p><b>Traps:</b> <code>wc -l "$f"</code> prints <code>3 a.txt</code>, which breaks the math. Use <code>&lt;</code> so that only the number comes out. <code>for f in $@</code> or <code>$*</code> splits <code>my notes.txt</code> into 2 names. <code>total = 0</code> with spaces is an error. <code>total=$((total + $n))</code> also works. The echo of the totals must come after <code>done</code>.</p></div>
+
+<div class="q"><h3>B3. closest</h3>
+<pre>int *closest(int *ary, int size, int target)
+{
+    if (ary == nullptr || size &lt; 1) return nullptr;
+
+    int *best = ary;
+    int bestDiff = ary[0] - target;
+    if (bestDiff &lt; 0) bestDiff = -bestDiff;
+
+    for (int i = 1; i &lt; size; i++)
+    {
+        int diff = ary[i] - target;
+        if (diff &lt; 0) diff = -diff;
+        if (diff &lt; bestDiff)          /* &lt; not &lt;=, so a tie keeps the first */
+        {
+            bestDiff = diff;
+            best = ary + i;           /* an arrow: no * */
+        }
+    }
+    return best;
+}</pre>
+<p><b>Marks:</b> 1: the header copied exactly, and the <code>nullptr</code> / <code>size &lt; 1</code> check. · 1: start from element 0 (not from a made-up big number). · 1: the loop uses <code>size</code>, not <code>'\0'</code>. · 1: the distance is correct (it makes a negative difference positive). · 1: it returns an arrow (<code>ary + i</code> or <code>&amp;ary[i]</code>), and <code>&lt;</code> keeps the first of a tie.</p>
+<p><b>Traps:</b> <code>return *best</code> or <code>return ary[i]</code> returns a number, not a pointer. <code>&lt;=</code> returns the LAST tie (the 7 in the example). An int array has no <code>'\0'</code>. Tested: <code>{4, 11, 7, 20}</code>, target 9 → 11; target 100 → 20; <code>{-8, -3, 5}</code>, target −4 → −3; <code>nullptr</code> or size 0 → <code>nullptr</code>.</p></div>
+
+<div class="q"><h3>B4. Describe scripts</h3>
+<p><b>(a)</b> "It prints the name of every subdirectory of the current directory whose name starts with a digit."<br>
+<b>(b)</b> "It prints the name of every <code>.c</code> file in the current directory that has more than 2 lines that contain the first command-line argument."<br>
+<b>(c)</b> <code>2024notes</code> and <code>9lives</code>, on separate lines. (<code>7days.txt</code> is not a directory. <code>src</code> does not start with a digit.)</p>
+<p><b>Marks:</b> (a) 1 for "directories only, in the current directory", 1 for "NAME starts with a digit". · (b) 1 for "<code>.c</code> files, the first argument", 1 for "more than 2 LINES that contain it". · (c) 1 for both names and nothing else.</p>
+<p><b>Traps:</b> In (a), <code>echo "$f" | grep</code> searches the NAME, not the inside of the file. In (b), <code>grep "$1" "$f"</code> searches INSIDE the file. <code>-c</code> counts lines, not words, and <code>-gt 2</code> means 3 or more. Do not describe the scripts line by line.</p></div>
+
+<div class="q"><h3>B5. repeat</h3>
+<pre>char *repeat(const char *s, int n)
+{
+    if (s == nullptr || n &lt; 0) return nullptr;
+
+    char *d = malloc(strlen(s) * n + 1);   /* +1 for '\0' */
+    if (d == nullptr) return nullptr;
+
+    d[0] = '\0';                           /* make d an empty string first */
+    for (int i = 0; i &lt; n; i++)
+        strcat(d, s);
+    return d;
+}</pre>
+<p><b>Marks:</b> 1: the header, and the <code>nullptr</code> / <code>n &lt; 0</code> check. · 1: the size <code>strlen(s) * n + 1</code>. · 1: a <code>nullptr</code> check after <code>malloc</code>. · 1: <code>d</code> starts as an empty string (<code>d[0] = '\0'</code>, or <code>strcpy(d, "")</code>). · 1: the loop runs <code>n</code> times with <code>strcat</code>, and the function returns <code>d</code>.</p>
+<p><b>Traps:</b> <code>malloc</code> gives garbage, so <code>strcat</code> on a new block without <code>d[0] = '\0'</code> appends after random bytes. Forgetting <code>+ 1</code>. <code>sizeof(s)</code> is 8 (a pointer), not the length. When <code>n</code> is 0, the code above returns <code>""</code> correctly, with no special case. Another full-mark method: copy each character with an index. Tested: <code>("ab", 3)</code> → <code>"ababab"</code>; <code>("xyz", 0)</code> → <code>""</code>; <code>nullptr</code> or <code>n = -1</code> → <code>nullptr</code>.</p></div>
+</section>
+</body></html>

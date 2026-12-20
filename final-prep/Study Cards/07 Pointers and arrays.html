@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 7. Pointers and arrays</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '7. Pointers and arrays (L16)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const CELLS = (cs, marks={}) => '<table><tr>' + cs.map((_,i) => `<th style="text-align:center">${i}</th>`).join('') + '</tr><tr>' + cs.map((c,i) => `<td style="text-align:center;${marks[i]?'border:2px solid var(--primary)':''}">${c}</td>`).join('') + '</tr><tr>' + cs.map((_,i) => `<td style="text-align:center;border:none;color:var(--primary);font-size:12px">${marks[i] ? '↑<br>' + marks[i] : ''}</td>`).join('') + '</tr></table>';
+const STEPS = [
+ {t:'A pointer to an array element', l:'A pointer can point to one element of an array. Then *ptr reads or writes that element.',
+  v:P('int array[5];\nint* ptr = &array[0];\n*ptr = 9;') + CELLS(['9','?','?','?','?'],{0:'ptr'})},
+ {t:'Pointer arithmetic', l:'ptr + i moves i ELEMENTS forward, not i bytes. C multiplies by the element size for you.',
+  v:P('int* ptr = &array[0];   <i>address 2000</i>\nptr + 1   <i>→ 2004 (one int = 4 bytes)</i>\nptr + 3   <i>→ 2012 = &array[3]</i>\nptr += 6; <i>ptr now → array[6]</i>\nptr - 3   <i>→ &array[3]</i>\n\ndouble* d; d + 1 <i>moves 8 bytes</i>')},
+ {t:'Run it: arithmetic', l:'This is pointer_arithmetic.c from the lecture. Subtracting two pointers gives the DISTANCE in elements.',
+  code:['int a[10], i;','for (i = 0; i < 10; i++)','    a[i] = i * 2;','int* ptr = &a[6];','int* ptr2 = ptr - 3;','printf("%d\\n", *ptr);','printf("%d\\n", *ptr2);','printf("%td\\n", ptr - ptr2);','printf("%td\\n", ptr2 - ptr);'],
+  frames:[{at:0},{at:2,s:{a:'0 2 4 6 8 10 12 14 16 18'},n:'Each element is twice its index.'},{at:3,s:{ptr:'→ a[6]'}},{at:4,s:{ptr2:'→ a[3]'},n:'Move back 3 elements.'},{at:5,o:'12\n',n:'a[6] = 12.'},{at:6,o:'6\n',n:'a[3] = 6.'},{at:7,o:'3\n',n:'6 - 3 = 3 elements apart. %td prints a ptrdiff_t.'},{at:8,o:'-3\n',n:'3 - 6 = -3. The order matters.'}]},
+ {t:'Comparing pointers', l:'<, >, == compare POSITIONS in the array, not the values stored there. Both pointers must be in the SAME array.',
+  v:CELLS(['10','9','8','7','6','5','4'],{3:'ptr2',6:'ptr'}) + P('ptr > ptr2      <i>1: ptr is at a higher index</i>\n*ptr > *ptr2    <i>0: 4 is not > 7</i>\n\n<b>Undefined behaviour:</b>\n- arithmetic on a pointer not in an array\n- subtract/compare pointers from\n  two different arrays')},
+ {t:'Check', l:'', q:[
+  ['int a[10]; int* p = &a[2]; int* q = &a[7]; What is q - p?',['5','-5','20','7'],'Subtraction gives the distance in ELEMENTS: 7 - 2 = 5.'],
+  ['int* p = &a[0]; p is address 1000. sizeof(int) is 4. What is p + 2?',['1008','1002','1004','1016'],'p + 2 moves 2 ints = 8 bytes.'],
+  ['a = {9, 8, 7}. p = &a[0], q = &a[2]. What is q > p?',['1 (true)','0 (false)','Undefined','A compile error'],'q is at a higher index. The values (7 and 9) do not matter.'],
+  ['int x, y; int* p = &x; int* q = &y; What is q - p?',['Undefined behaviour','0','1','-1'],'Both pointers must point into the same array.']]},
+ {t:'The array name is a pointer', l:'In most expressions, the name of an array changes into a pointer to element 0. This is array-to-pointer decay.',
+  v:T(['These are the same','Meaning'],[['a[i]  ==  *(a + i)','element i'],['&a[i]  ==  a + i','address of element i'],['a  ==  &a[0]','address of element 0'],['p = a; p[i]','works: p[i] is *(p + i)']]) + P('int a[5];\n*a = 9;         <i>a[0] = 9</i>\n*(a + 1) = 18;  <i>a[1] = 18</i>')},
+ {t:'But an array is NOT a pointer', l:'You cannot change where an array name points. sizeof also sees the whole array, not a pointer.',
+  v:P('int a[10];\nint* p = a;\n\na++;          ✗ compile error\na = p;        ✗ compile error\np++;          <b>✓</b> p is a real variable\n\nsizeof a      <i>40: the whole array</i>\nsizeof p      <i>8 (4 on 32-bit): a pointer</i>')},
+ {t:'Check', l:'', q:[
+  ['int a[5] = {10,20,30,40,50}; int* p = a; Which is NOT 30?',['*a + 2','a[2]','*(a + 2)','p[2]'],'*a + 2 is a[0] + 2 = 12. * binds tighter than +.'],
+  ['Same a and p. Which is the same as &a[3]?',['p + 3','a[3]','*(a + 3)','*a + 3'],'a + 3 and p + 3 are both addresses of element 3. The others are int values.'],
+  ['True or false: "an array is a pointer to its first element".',['False','True'],'The NAME decays to a pointer in most expressions. The array itself is a block of elements: sizeof shows that.'],
+  ['int a[5]; Which line does NOT compile?',['a++;','int* p = a + 1;','*(a + 4) = 0;','int x = a[0];'],'An array name cannot be assigned or incremented.']]},
+ {t:'Combining * and ++', l:'Postfix ++ binds tighter than *. So *p++ means *(p++): use the old *p, then move p.',
+  v:T(['Expression','Value','Then'],[['*p++','*p (old p)','p moves'],['(*p)++','*p (old value)','*p goes up by 1'],['*++p','*p after move','(p moved first)'],['++*p','*p + 1','*p went up by 1']]) + P('a[i++] = v;   <i>same as</i>   *p++ = v;')},
+ {t:'Run it: * and ++', l:'Watch which thing changes: the pointer or the element.',
+  code:['int a[3] = {10, 20, 30};','int* p = a;','int x = *p++;','int y = (*p)++;','int z = *++p;','int w = ++*p;'],
+  frames:[{at:0,s:{a:'{10, 20, 30}'}},{at:1,s:{p:'→ a[0]'}},{at:2,s:{x:'10',p:'→ a[1]'},n:'x gets the old *p (10). Then p moves to a[1].'},{at:3,s:{y:'20',a:'{10, 21, 30}'},n:'y gets 20. Then a[1] goes up to 21. p does not move.'},{at:4,s:{p:'→ a[2]',z:'30'},n:'p moves first, then *p gives 30.'},{at:5,s:{a:'{10, 21, 31}',w:'31'},n:'a[2] goes up first, then w gets 31.'}]},
+ {t:'Check', l:'', q:[
+  ['a = {5, 6}; p = a; v = *p++; What are v and *p?',['v = 5, *p = 6','v = 6, *p = 6','v = 5, *p = 5','v = 6, *p = 5'],'Use the old *p (5), then p moves to a[1] (6).'],
+  ['a = {5, 6}; p = a; v = (*p)++; What are v and a?',['v = 5, a = {6, 6}','v = 6, a = {6, 6}','v = 5, a = {5, 7}','v = 6, a = {5, 6}'],'The element goes up after its old value is used. p does not move.'],
+  ['a = {5, 6}; p = a; v = ++*p; What is v?',['6','5','7','The address of a[1]'],'++*p is ++(*p): a[0] goes up to 6 first.']]},
+ {t:'Walking an array with a pointer', l:'Start p at a and stop before a + len. a + len points ONE PAST the end: you may compare with it, never dereference it.',
+  v:P('double sum1(size_t len,\n            double const* a) {\n  double ret = 0.0;\n  for (double const* p = a;\n       p < a + len; ++p)\n    ret += *p;\n  return ret;\n}\n\n<i>same loop body with *p++:</i>\n  while (p < a + len)\n    ret += *p++;')},
+ {t:'Run it: reverse', l:'This is reverse3.c with 3 numbers. The input is 1 2 3. *--p moves back FIRST, then reads.',
+  code:['int a[3], *p;','for (p = a; p < a + 3; p++)','  scanf("%d", p);','printf("Reversed:");','for (p = a + 3; p > a; )','  printf(" %d", *--p);','printf("\\n");'],
+  frames:[{at:0},{at:2,s:{a:'{1, 2, 3}',p:'→ a + 3 (end)'},n:'p is already an address, so scanf needs no &.'},{at:3,o:'Reversed:'},{at:4,s:{p:'→ a + 3 (one past end)'},n:'Start one past the end. Do not read *p here.'},{at:5,s:{p:'→ a[2]'},o:' 3',n:'--p moves to a[2], then * reads 3.'},{at:5,s:{p:'→ a[1]'},o:' 2'},{at:5,s:{p:'→ a[0]'},o:' 1',n:'Now p == a, so p > a is false. The loop stops.'},{at:6,o:'\n'}]},
+ {t:'Arrays as function arguments', l:'An array parameter is really a POINTER parameter. No copy is made. This has three results.',
+  v:P('void f(int a[]);    <i>same as</i>\nvoid f(int* a);\n\nvoid f(int a[10]) {\n  sizeof a   <i>pointer size: 4 on 32-bit</i>\n}') + T(['Result','Why'],[['1. f can change the elements','it has the address. Use const to stop it.'],['2. Big arrays pass fast','only an address is copied'],['3. You can pass a slice','f(&a[5], 10) works on a[5]…a[14]']])},
+ {t:'Check', l:'', q:[
+  ['void f(int a[10]) { printf("%zu", sizeof a); } On a 32-bit system, what prints?',['4','40','10','36'],'In a parameter, a is a pointer. Pointers are 4 bytes on 32-bit.'],
+  ['Which stops f from changing the elements?',['void f(size_t n, int const a[n])','void f(size_t n, int a[n])','void f(size_t n, int a[const n])','void f(size_t const n, int a[n])'],'const before the element type protects the elements. a[const n] only makes the pointer itself const.'],
+  ['find_largest(&a[5], 10); Which elements does it see?',['a[5] to a[14]','a[0] to a[9]','a[5] to a[10]','Only a[5]'],'It gets a pointer to a[5] and a length of 10.'],
+  ['A function sets a[i] = 0 for its array parameter. Is the caller\'s array changed?',['Yes','No','Only if it returns a','Only for static arrays'],'The function has the address of the caller\'s elements.']]},
+ {t:'2D arrays: one row', l:'A 2D array is an array of rows. a[i] is row i, and it decays to a pointer to a[i][0].',
+  v:P('int a[ROWS][COLS], *p, i;\n\np = &a[i][0];   <i>same as</i>   p = a[i];\n\n<i>clear row i:</i>\nfor (p = a[i];\n     p < a[i] + COLS; p++)\n  *p = 0;')},
+ {t:'2D arrays: a pointer to a row', l:'The name a decays to a pointer to a[0], the FIRST ROW. Its type is int (*)[COLS]. ptr++ jumps a whole row.',
+  v:P('int (*p)[COLS];  <i>pointer to an array</i>\n                 <i>of COLS ints</i>\nint *q[COLS];    <i>array of COLS</i>\n                 <i>pointers to int</i>\n\n<i>clear column i:</i>\nfor (p = a; p < a + ROWS; p++)\n  (*p)[i] = 0;')},
+ {t:'Check', l:'', q:[
+  ['Which declares ptr as a pointer to an array of NUM_COLS ints?',['int (*ptr)[NUM_COLS];','int *ptr[NUM_COLS];','int *(ptr[NUM_COLS]);','int **ptr;'],'The ( ) make ptr a pointer first. Without them, [ ] binds first: an array of pointers.'],
+  ['int a[3][4]; What does the name a decay to?',['A pointer to a[0], a row of 4 ints','A pointer to a[0][0]','An int','A pointer to a pointer'],'a is an array of rows, so it decays to int (*)[4].'],
+  ['int a[3][4], (*p)[4] = a; p++; Where does p point now?',['a[1], the second row','a[0][1]','a[0][4] (past row 0)','4 bytes later'],'p points to whole rows, so p++ moves one row.'],
+  ['How can the row loop clear ALL rows with no nested loop?',['Loop p from a[0] to a[0] + ROWS * COLS','Loop p from a[0] to a[0] + COLS','Use a++ in the loop','It is not possible'],'Rows are stored one after another. It works, but it is technically undefined behaviour.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

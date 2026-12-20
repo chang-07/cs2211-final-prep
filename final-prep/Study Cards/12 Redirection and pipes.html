@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 12. Redirection and pipes</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '12. Redirection and pipes (L10)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const STEPS = [
+ {t:'Three streams', l:'Every process has three I/O streams. Each one has a number. By default, all three use the terminal.',
+  v:T(['Stream','Number','Default'],[['stdin','0','the keyboard: the program reads it'],['stdout','1','the screen: normal output'],['stderr','2','the screen: errors and warnings']])},
+ {t:'Redirection operators', l:'Redirection connects a stream to a FILE instead of the terminal.',
+  v:T(['Operator','Does'],[['&lt; file  (0&lt;)','stdin comes from file'],['&gt; file  (1&gt;)','stdout to file: OVERWRITE (or create)'],['&gt;&gt; file','stdout to file: APPEND (or create)'],['2&gt; file','stderr to file'],['2&gt;&amp;1','stderr to the same place as stdout'],['&gt; /dev/null','throw the output away']])},
+ {t:'Run it: redirection', l:'nope.txt does not exist, so cat writes an error to stderr. The Variables panel shows the files.',
+  code:['$ echo hi > a.txt','$ echo there >> a.txt','$ cat a.txt nope.txt > out.txt','$ cat a.txt nope.txt > all.txt 2>&1','$ cat a.txt nope.txt 2> err.txt'],
+  frames:[{at:0,s:{'a.txt':'hi'},n:'> creates a.txt.'},{at:1,s:{'a.txt':'hi there'},n:'>> adds to the end.'},{at:2,s:{'out.txt':'hi there'},o:'cat: nope.txt: No such file\n  or directory\n',n:'stdout went to out.txt. stderr still went to the screen.'},{at:3,s:{'all.txt':'hi there + the error'},n:'2>&1 sends stderr where stdout goes: all.txt. The screen shows nothing.'},{at:4,s:{'err.txt':'the error'},o:'hi\nthere\n',n:'Only stderr went to the file. stdout went to the screen.'}]},
+ {t:'Check', l:'', q:[
+  ['f.txt exists. What does cat a.txt > f.txt do to it?',['Replaces its contents','Adds to the end','Nothing: it fails','Deletes a.txt'],'> overwrites. >> appends.'],
+  ['What does cat some_file 2>&1 do?',['Prints the file; errors also go to stdout, which is still the screen','Writes the file into a file named 1','Hides all errors','Deletes some_file'],'2>&1 copies the stdout destination. Here that is the screen, so you see both.'],
+  ['Which saves ONLY the error messages of make into errs.txt?',['make 2> errs.txt','make > errs.txt','make >> errs.txt','make < errs.txt'],'Errors use stream 2.'],
+  ['Which runs ./quiz with input from ans.txt and output to res.txt?',['./quiz < ans.txt > res.txt','./quiz > ans.txt < res.txt','./quiz | ans.txt | res.txt','./quiz << ans.txt >> res.txt'],'< for input, > for output.']]},
+ {t:'2>&1: order matters', l:'The shell reads redirections left to right. 2>&1 copies where stdout goes AT THAT MOMENT.',
+  v:P('cmd > all.txt 2>&1   <b>✓</b> both into all.txt\n  <i>1. stdout → all.txt</i>\n  <i>2. stderr → where stdout is: all.txt</i>\n\ncmd 2>&1 > all.txt   ✗ errors on screen\n  <i>1. stderr → where stdout is: screen</i>\n  <i>2. stdout → all.txt</i>') + P('cmd > out.txt 2>/dev/null   <i>hide errors</i>\ncmd > /dev/null 2>&1        <i>hide everything</i>\nhead -c 16 < /dev/random > rand.bin\n                            <i>16 random bytes</i>')},
+ {t:'Check', l:'', q:[
+  ['Which puts BOTH output and errors of cmd into log.txt?',['cmd > log.txt 2>&1','cmd 2>&1 > log.txt','cmd 2> log.txt','cmd < log.txt 2>&1'],'Redirect stdout first, then point stderr at it.'],
+  ['cmd 2>&1 > log.txt. Where do the errors go?',['The screen','log.txt','/dev/null','Nowhere'],'When 2>&1 ran, stdout was still the screen.'],
+  ['What is /dev/null used for?',['Throwing away output','Random bytes','Storing errors','A null pointer file'],'Anything written there is lost.'],
+  ['Which hides ONLY the error messages of find?',['find / -name x 2> /dev/null','find / -name x > /dev/null','find / -name x 2>&1','find / -name x < /dev/null'],'2> sends stderr to /dev/null. Results still print.']]},
+ {t:'Pipes', l:'cmd1 | cmd2 connects the stdout of cmd1 to the stdin of cmd2. No temp files needed. |& also sends stderr (rare).',
+  v:P('<i>Without a pipe:</i>\ngrep cat words > tmp.txt\nwc -l < tmp.txt\n\n<i>With a pipe:</i>\ngrep cat words | wc -l') + T(['Symbol','Connects to'],[['&gt;','a FILE'],['|','another COMMAND']])},
+ {t:'Filters', l:'A filter reads input, changes it, and writes output. With no file name, it reads stdin. That is why filters work in pipes.',
+  v:T(['Filter','Does'],[['grep pat','keep lines that match'],['wc -l / -w / -c','count lines / words / chars'],['sort (-n, -r)','sort (numbers, reverse)'],['uniq (-c)','remove ADJACENT duplicates (count them)'],['cut -c1-3','keep characters 1 to 3'],['cut -d, -f2','split on , and keep field 2'],['tr a-z A-Z','change characters'],['paste','join files as columns'],['head / tail -n N','first / last N lines'],['tee file','copy the stream to a file AND pass it on']])},
+ {t:'Run it: sort | uniq', l:'fruits.txt has 6 lines: apple banana apple cherry banana apple. Build the pipeline one stage at a time.',
+  code:['$ uniq fruits.txt','$ sort fruits.txt | uniq','$ sort fruits.txt | uniq -c','$ sort fruits.txt | uniq -c |','    sort -nr | head -1'],
+  frames:[{at:0,o:'apple\nbanana\napple\ncherry\nbanana\napple\n',n:'Nothing removed! uniq only removes duplicates that are NEXT to each other.'},{at:1,o:'---\napple\nbanana\ncherry\n',n:'sort puts equal lines together first. Then uniq works.'},{at:2,o:'---\n   3 apple\n   2 banana\n   1 cherry\n',n:'-c puts the count in front of each line.'},{at:4,o:'---\n   3 apple\n',n:'sort -nr: by number, biggest first. head -1: keep the top line. The most common fruit.'}]},
+ {t:'Check', l:'', q:[
+  ['Why do people write sort f | uniq and not just uniq f?',['uniq only removes ADJACENT duplicate lines','uniq cannot read files','sort is faster','uniq needs -c'],'sort puts the duplicates next to each other.'],
+  ['file5.txt has 3 lines. What does wc -l file5.txt | tee line_count.txt do?',['Prints "3 file5.txt" AND writes it to line_count.txt','Only writes to line_count.txt','Only prints 3','Counts the lines of line_count.txt'],'tee is a T-splitter: screen and file.'],
+  ['Which counts the lines in words that contain cat?',['grep cat words | wc -l','wc -l words | grep cat','grep cat | wc -l words','cat words > wc -l'],'grep keeps matching lines. wc -l counts them.'],
+  ['What is the difference between > and |?',['> sends output to a file; | sends it to another command','No difference','| is for errors','> is for input'],'cmd | file.txt tries to RUN file.txt.']]},
+ {t:'Run it: cut and tr', l:'g.csv has 4 lines: name,course,mark / ana,2211,88 / bo,2210,75 / cy,2211,92. cut -d, splits each line on commas.',
+  code:['$ cut -d, -f1 g.csv','$ grep 2211 g.csv | cut -d, -f3','$ grep 2211 g.csv | wc -l','$ tail -n +2 g.csv |','    cut -d, -f1 | tr a-z A-Z'],
+  frames:[{at:0,o:'name\nana\nbo\ncy\n',n:'Field 1 of every line, the header too.'},{at:1,o:'---\n88\n92\n',n:'Keep the 2211 lines, then field 3: the marks.'},{at:2,o:'---\n2\n',n:'Two students take 2211. (grep -c 2211 g.csv also gives 2.)'},{at:4,o:'---\nANA\nBO\nCY\n',n:'tail -n +2 starts at line 2: it skips the header. tr changes lowercase to uppercase.'}]},
+ {t:'Check', l:'', q:[
+  ['Lines look like ana:x:1001. Which prints only the names?',['cut -d: -f1','cut -c1','cut -f1','tr : " "'],'-d sets the delimiter. -f picks the field.'],
+  ['Which changes all lowercase letters in f.txt to uppercase?',['tr a-z A-Z < f.txt','tr f.txt a-z A-Z','cut -U f.txt','sort -u f.txt'],'tr reads only stdin, so use < f.txt.'],
+  ['ls | tee list.txt | wc -l. What is in list.txt?',['The output of ls','The line count','Nothing','The output of wc'],'tee writes what passes through it at that point.'],
+  ['Which shows the 5 biggest numbers in nums.txt, largest first?',['sort -nr nums.txt | head -5','sort nums.txt | head -5','sort -n nums.txt | tail -5','uniq -c nums.txt | head -5'],'tail -5 of sort -n gives the 5 biggest, but smallest first.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

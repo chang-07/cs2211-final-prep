@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 14. Arrays and structs</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '14. Arrays and structs (L8)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const CELLS = (cs, hot=[]) => '<table><tr>' + cs.map((_,i) => `<th style="text-align:center">${i}</th>`).join('') + '</tr><tr>' + cs.map((c,i) => `<td style="text-align:center;${hot.includes(i)?'border:2px solid var(--primary)':''}">${c}</td>`).join('') + '</tr></table>';
+const STEPS = [
+ {t:'Array basics', l:'An array holds n elements of ONE type. Indexes go from 0 to n-1. Going outside that range is undefined behaviour.',
+  v:P('#define N 5\nint a[N];        <i>type, then the count</i>\na[0]             <i>first element</i>\na[N-1]           <i>last element</i>\na[N]             ✗ out of bounds\n\ndouble b[8];     <i>CLA: length known at compile time</i>\ndouble c[n];     <i>VLA: length known at run time</i>') + T(['Rule','Example'],[['you cannot assign arrays','a = b; ✗'],['an array in a condition is true','if (a) … always runs'],['a[i] is an lvalue','a[i] = 7; a[i]++;']])},
+ {t:'Initializers', l:'Put values in braces. Missing elements become 0. With no length, the compiler counts the values.',
+  v:T(['Declaration','Result'],[['int a[5] = {0,1,2,3,4};','0 1 2 3 4'],['int a[5] = {1, 2};','1 2 0 0 0'],['int a[5] = {0};','0 0 0 0 0'],['int a[] = {0,1,2,3,4};','length 5'],['int a[5] = {};','0 0 0 0 0 (C23)']]) + P('<i>Designated initializer:</i>\nint a[6] = {[1] = 9, [4] = 7};') + CELLS(['0','9','0','0','7','0'],[1,4])},
+ {t:'Check', l:'', q:[
+  ['int array[50] = {[0] = 0, [18] = 12, [27] = 3}; What is array[19]?',['0','12','13','Undefined'],'Every element you do not set is 0.'],
+  ['int a[4] = {7}; What is a[3]?',['0','7','Undefined','A compile error'],'Only a[0] is 7. The rest are 0.'],
+  ['int a[] = {2, 4, 6}; How many elements does a have?',['3','6','0: it is a compile error','Unknown until run time'],'The compiler counts the initializer values.'],
+  ['int a[3], b[3] = {1, 2, 3}; Which line does NOT compile?',['a = b;','a[0] = b[0];','a[2] = 5;','int x = b[1];'],'Arrays cannot be assigned. Copy element by element (or wrap them in a struct).']]},
+ {t:'sizeof and array length', l:'sizeof a gives the bytes of the WHOLE array. Divide by the size of one element to get the length.',
+  v:P('int a[5];          <i>int = 4 bytes</i>\nsizeof(a)          <i>20</i>\nsizeof(a[0])       <i>4</i>\nsizeof(a) / sizeof(a[0])   <i>5 = length</i>\n\nfor (size_t i = 0;\n     i < sizeof(a) / sizeof(a[0]); i++)\n  a[i] = 0;        <i>set all to 0</i>') + '<p style="font-size:13px;color:var(--muted-foreground)">Do not use sizeof on an array PARAMETER: it is a pointer there. Pass the length.</p>'},
+ {t:'Run it: sum an array', l:'The length comes from sizeof. The loop adds every element.',
+  code:['int a[] = {3, 1, 4};','size_t n = sizeof a / sizeof a[0];','int sum = 0;','for (size_t i = 0; i < n; i++)','  sum += a[i];','printf("%zu %d\\n", n, sum);'],
+  frames:[{at:0,s:{a:'{3, 1, 4}'},n:'3 ints: sizeof a = 12 bytes.'},{at:1,s:{n:'3'},n:'12 / 4 = 3 elements.'},{at:2,s:{sum:'0'}},{at:4,s:{i:'0',sum:'3'}},{at:4,s:{i:'1',sum:'4'}},{at:4,s:{i:'2',sum:'8'},n:'Next, i = 3: 3 < 3 is false, so the loop ends.'},{at:5,s:{i:'(gone)'},o:'3 8\n'}]},
+ {t:'Check', l:'', q:[
+  ['a holds 5 ints (4 bytes each). What is sizeof(a)?',['20','5','4','40'],'5 × 4 bytes.'],
+  ['What does this loop do? for (i = 0; i < N; i++) scanf("%d", &a[i]);',['Reads N ints from input into a','Prints a','Sets a to 0','Sums a'],'&a[i] is the address of element i.'],
+  ['What does this loop do? for (i = 0; i < N; i++) value += a[i];',['Adds all elements into value','Copies a into value','Counts the elements','Finds the largest'],'value must start at 0.'],
+  ['double d[10]; What is sizeof(d) / sizeof(d[0])?',['10','80','8','1'],'It is always the number of elements.']]},
+ {t:'2D arrays', l:'int a[2][3] has 2 ROWS and 3 COLUMNS. a[i][j] is row i, column j. Memory stores row 0, then row 1 (row-major order).',
+  v:P('int a[2][3] = {{0, 1, 2},\n               {3, 4, 5}};') + T(['','col 0','col 1','col 2'],[['row 0','0','1','2'],['row 1','3','4','5']]) + '<p style="font-size:13px;color:var(--muted-foreground)">In memory, one row after another:</p>' + CELLS(['0,0','0,1','0,2','1,0','1,1','1,2'],[5])},
+ {t:'Run it: nested loops', l:'The outer loop picks the row. The inner loop goes across the columns.',
+  code:['int m[2][3] = {{1, 2, 3},','               {4, 5, 6}};','for (int i = 0; i < 2; i++) {','  for (int j = 0; j < 3; j++)','    printf("%d ", m[i][j]);','  printf("\\n");','}'],
+  frames:[{at:0,s:{m:'{{1,2,3},{4,5,6}}'}},{at:4,s:{i:'0',j:'0'},o:'1 '},{at:4,s:{j:'1'},o:'2 '},{at:4,s:{j:'2'},o:'3 ',n:'Next, j = 3 ends the inner loop.'},{at:5,o:'\n',n:'End of row 0.'},{at:4,s:{i:'1',j:'0 → 2'},o:'4 5 6 ',n:'The inner loop starts again at j = 0.'},{at:5,o:'\n'}]},
+ {t:'Check', l:'', q:[
+  ['How many rows does int array[3][2] = { }; have?',['3','2','6','0'],'The first number is the number of rows.'],
+  ['m = {{1,2,3},{4,5,6}}. What is m[1][0]?',['4','2','1','5'],'Row 1, column 0.'],
+  ['int a[2][3]. In memory, a[1][2] is element number … (counting from 0)?',['5','3','4','6'],'Row-major: 1 × 3 + 2 = 5.'],
+  ['const char s[3] = {\'a\',\'b\',\'c\'}; s[0] = \'z\'; What happens?',['A compile error: s is const','s becomes zbc','Undefined behaviour at run time','It is ignored'],'const lets the compiler catch the change.']]},
+ {t:'Structures', l:'A struct groups members of DIFFERENT types under one name. Members are stored in declaration order. Each struct has its own namespace.',
+  v:P('struct {\n  int  number;\n  char name[NAME_LEN + 1];\n  int  enrolment;\n} course1, course2;') + T(['Member','Value in course1'],[['number','2211'],['name','"Systems Programming"'],['enrolment','203']]) + '<p style="font-size:13px;color:var(--muted-foreground)">Another struct can also have a member called name. There is no conflict.</p>'},
+ {t:'Struct initializers', l:'Like arrays: values in order, in braces. Missing members become 0. Designators (.member =) can go in any order.',
+  v:P('struct course c1 =\n  {2211, "Systems Programming", 203};\n\nstruct course c2 =\n  {.enrolment = 50, .number = 2210};\n<i>name = "" (all zeros)</i>\n\nstruct course c3 =\n  {.number = 2211, "Sys", .enrolment = 9};\n<i>"Sys" goes to the member AFTER number: name</i>')},
+ {t:'Check', l:'', q:[
+  ['How many MEMBERS does this struct have? struct { int some_value; double some_other; } course1, course2, course3;',['2','3','5','1'],'course1, course2, course3 are variables, not members.'],
+  ['struct course c = {.enrolment = 50}; What is c.number?',['0','50','Undefined','A compile error'],'Members you do not set become 0.'],
+  ['{.number = 2211, "Sys", .enrolment = 9}: which member gets "Sys"?',['name, the member after number','number','enrolment','None: compile error'],'A value with no designator goes to the next member.']]},
+ {t:'Using structs', l:'Use . to get a member. Members are lvalues. = copies EVERY member, arrays too. == does NOT work on structs.',
+  v:P('printf("%d", course1.number);\ncourse1.number = 2211;\nscanf("%d", &course1.number);\n<i>. binds tighter than &: &(course1.number)</i>\n\ncourse2 = course1;      <b>✓</b> copies all members\nif (course1 == course2) ✗ compile error\nif (course1.number == course2.number) <b>✓</b>')},
+ {t:'Run it: struct copy', l:'c2 = c1 makes a full, separate copy. The name array is copied too.',
+  code:['struct course { int number;','  char name[20]; int enrol; };','struct course c1 =','  {2211, "Sys Prog", 120}, c2;','c2 = c1;','c2.enrol++;','c2.name[0] = \'X\';','printf("%d %s %d\\n", c1.number,','       c1.name, c1.enrol);','printf("%s %d\\n", c2.name,','       c2.enrol);'],
+  frames:[{at:0,n:'A tag (course) lets us write struct course later.'},{at:2,s:{c1:'{2211, "Sys Prog", 120}',c2:'{?}'}},{at:4,s:{c2:'{2211, "Sys Prog", 120}'},n:'Every member is copied, the array too.'},{at:5,s:{c2:'{2211, "Sys Prog", 121}'},n:'Only c2 changes.'},{at:6,s:{c2:'{2211, "Xys Prog", 121}'},n:'c2 has its OWN copy of the array.'},{at:7,o:'2211 Sys Prog 120\n',n:'c1 is not changed.'},{at:9,o:'Xys Prog 121\n'}]},
+ {t:'Tags and typedef', l:'A tag names a struct type. You must write struct with it. typedef makes a name you can use alone, like int.',
+  v:T(['Style','Declare a variable'],[['struct course { … };','struct course c1; (course c1; ✗)'],['typedef struct { … } Course;','Course c1;'],['typedef struct course course;<br>struct course { … };','course c1; or struct course c1;']]) + '<p style="font-size:13px;color:var(--muted-foreground)">Some programmers like the struct keyword: it shows at once that the type is a struct.</p>'},
+ {t:'Check', l:'', q:[
+  ['struct course c1 = {2211, "Systems Programming", 120}, c2; Which line does NOT compile?',['if (c1 == c2)','c2 = c1;','c2.number = c1.number;','c2.enrolment++;'],'Structs cannot be compared with ==. Compare member by member.'],
+  ['Only struct course { … }; is declared (no typedef). Which declaration works?',['struct course c;','course c;','Course c;','struct c course;'],'A tag needs the struct keyword.'],
+  ['typedef struct { int x; } Point; Which declaration works?',['Point p;','struct Point p;','typedef Point p;','Point.p;'],'Point is a type name now. It has no tag.'],
+  ['How can you copy a whole array with =?',['Wrap it in a struct, then copy the struct','Use a = b;','Use a == b;','You cannot, ever'],'An array inside a struct is copied with the struct.']]},
+ {t:'Nested structs and arrays of structs', l:'Members can be arrays or other structs. Read the access left to right: index, dot, index.',
+  v:P('struct person_name {\n  char first_name[FIRST_LEN + 1];\n  char middle_initial;\n  char last_name[LAST_LEN + 1];\n};\nstruct student {\n  struct person_name name;\n  int id, age;\n} student1;\n\nstrcpy(student1.name.first_name, "Fred");\n\nstruct student students[50];\nstudents[2].name.first_name[0]\n<i>3rd student → name → first_name → 1st char</i>')},
+ {t:'Check', l:'', q:[
+  ['struct student students[50]; Which gives the FIRST letter of the THIRD student\'s first name?',['students[2].name.first_name[0]','students[3].name.first_name[1]','students.name[2].first_name[0]','students[2].first_name[0]'],'Index 2 = third. first_name is inside name.'],
+  ['What does courses[i].name[0] = \'\\0\'; do?',['Makes the name of course i an empty string','Deletes course i','Sets course i to 0','A compile error'],'A string that starts with \\0 has length 0.'],
+  ['Why must you use strcpy for student1.name.first_name = "Fred"?',['first_name is an array, and arrays cannot be assigned','strcpy is faster','= does not work on structs','first_name is const'],'Struct = struct is fine. Array = string is not.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

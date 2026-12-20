@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 17. C fundamentals and flow control</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '17. C fundamentals and flow control (L5)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const NOTE = s => `<p style="font-size:13px;color:var(--muted-foreground)">${s}</p>`;
+const STEPS = [
+ {t:'What kind of language is C?', l:'C is imperative: you give commands that tell the computer HOW to do a task. It is also procedural: you organize code into functions.',
+  v:T(['Fact','Why it matters'],[['C will not protect you from yourself','no bounds checks, no warnings unless you ask'],['C is in everything','embedded systems, data analytics'],['C family','Java, C++, C#, Go, Rust, JavaScript …']]) + NOTE('Lecture advice: keep it simple. Use tools (a debugger), use existing libraries, and do not try to be impressive.')},
+ {t:'Program structure', l:'This is getting-started.c from the lecture, with its parts named.',
+  v:P('#include &lt;stdlib.h&gt;  <i>directive</i>\n#include &lt;stdio.h&gt;\n\nint main(int argc, char* argv[]) {\n               <i>main: required</i>\n  double A[5] = { … };\n               <i>declaration</i>\n  for (…) printf(…);\n               <i>statements</i>\n  return EXIT_SUCCESS;\n               <i>status 0: normal end</i>\n}') + NOTE('When the program runs, main is called. Its return value is a status code.')},
+ {t:'Compiling and linking', l:'A C program goes through three steps before it can run. gcc does all three for you.',
+  v:T(['Step','What it does'],[['1. preprocess','obeys directives (lines that start with #), changes the program'],['2. compile','translates the program into object code (machine instructions)'],['3. link','joins the object code with library code (like printf) into an executable']]) + T(['Command','Result'],[['gcc prog.c','executable a.out'],['gcc -o prog prog.c','executable prog'],['gcc prog.c -o prog','same: executable prog'],['./prog','runs it'],['gcc -std=c17 -Wall …','pick a standard, show warnings']])},
+ {t:'Check', l:'', q:[
+  ['What is the name of the file output by: gcc my-program.c -o program',['program','my-program','program.c','my-program.c'],'-o names the output file.'],
+  ['You type gcc hello.c with no -o. What is the executable called?',['a.out','hello','hello.o','hello.exe'],'With no -o, gcc names it a.out.'],
+  ['Which step handles #include?',['Preprocessing','Compiling','Linking','Running'],'The preprocessor obeys lines that start with #.'],
+  ['Which step adds the code for printf to your program?',['Linking','Preprocessing','Compiling','Running'],'The linker joins your object code with library code.'],
+  ['How do you run the executable getting-started in the current directory?',['./getting-started','getting-started.c','run getting-started','gcc getting-started'],'Use ./ before the name.']]},
+ {t:'C grammar', l:'Every C program is made of these pieces.',
+  v:T(['Piece','Example'],[['/* … */','multiline comment'],['// …','comment to the end of the line (safer)'],['0  2.9  .00007  "text"','literals: fixed values'],['A  i  main  size_t  EXIT_SUCCESS','identifiers: names of things'],['#include','directive (like import in Java and Python)'],['=  &lt;  ++  *','operators']]) + NOTE('Identifiers have letters, digits and underscores only, and cannot start with a digit. You must declare an identifier before you use it.')},
+ {t:'Check', l:'', q:[
+  ['Which of the following is a directive in C?',['#include','main()','printf','EXIT_SUCCESS'],'Directives start with # and go to the preprocessor.'],
+  ['True or false: every C program requires a main function.',['True','False'],'main is called when the program starts.'],
+  ['What is the equivalent of #include in Java and Python?',['import','package','def','extends'],'Both bring in code from somewhere else.'],
+  ['Which is a valid identifier?',['max_val2','2max','max-val','max val'],'Letters, digits and underscores only, and no digit first.'],
+  ['What does return EXIT_SUCCESS; from main tell the system?',['The program ended normally (status 0)','The program failed','Print SUCCESS','Restart the program'],'0 = normal end. EXIT_SUCCESS is in stdlib.h.']]},
+ {t:'Declarations and definitions', l:'A declaration gives a name and a type. An initializer gives the first value. Using a value that is not initialized is asking for trouble.',
+  v:P('size_t i;        <i>declared, NOT initialized</i>\nsize_t i = 0;    <i>0 is the initializer</i>\n\ndouble A[5] = {  <i>designated initializer</i>\n  [0] = 9.0,\n  [1] = 2.9,\n  [4] = 3.E+25,\n  [3] = .00007\n};               <i>A[2] is not named → 0.0</i>') + NOTE('An object or function can have only ONE definition. A name declared outside every function has FILE scope (a global). A block { } limits the scope of names declared in it.')},
+ {t:'Run it: getting-started.c', l:'This is the lecture loop, with a shorter format string. %g prints a double in its shortest form.',
+  code:['double A[5] = {','  [0] = 9.0, [1] = 2.9,','  [4] = 3.E+25,','  [3] = .00007','};','for (size_t i = 0; i < 5; ++i)','  printf("%zu: %g %g\\n", i,','         A[i], A[i]*A[i]);'],
+  frames:[{at:0,s:{A:'{9.0, 2.9, 0.0, .00007, 3e25}'},n:'A[2] has no designator, so it is 0.0. The order of the designators does not matter.'},{at:6,s:{i:'0'},o:'0: 9 81\n',n:'%g drops the trailing zeros: 9, not 9.000000.'},{at:6,s:{i:'1'},o:'1: 2.9 8.41\n'},{at:6,s:{i:'2'},o:'2: 0 0\n'},{at:6,s:{i:'3'},o:'3: 7e-05 4.9e-09\n',n:'%g uses e-notation for very small numbers.'},{at:6,s:{i:'4'},o:'4: 3e+25 9e+50\n',n:'Next, ++i makes i 5. 5 < 5 is false, so the loop ends.'}]},
+ {t:'printf format specifiers', l:'A format string holds placeholders. Each placeholder is replaced by the next argument, in order.',
+  v:T(['Specifier','Prints'],[['%d','int'],['%u','unsigned'],['%ld','long'],['%zu','size_t'],['%f','double, 6 decimal places'],['%g','double, shortest form'],['%c','char'],['%s','string'],['\\n  \\t','newline, tab']]) + P('printf("%zu is %g\\n", i, A[i]);\n         <i>i → %zu, A[i] → %g</i>')},
+ {t:'Check', l:'', q:[
+  ['double A[5] = {[0] = 9.0, [1] = 2.9, [4] = 3.E+25, [3] = .00007}; What is A[2]?',['0.0','2.9','3.E+25','It is uninitialized'],'Elements with no initializer become 0.'],
+  ['Which specifier prints a size_t?',['%zu','%d','%s','%g'],'z = size_t, u = unsigned.'],
+  ['What does printf("%g", 2.50) print?',['2.5','2.500000','2.50','3'],'%g drops trailing zeros.'],
+  ['What does printf("%f", 2.5) print?',['2.500000','2.5','2','2.50'],'%f prints 6 decimal places.'],
+  ['size_t i; printf("%zu", i); What is the problem?',['i is used before it is initialized','%zu is wrong for size_t','size_t cannot be printed','There is no problem'],'An uninitialized value is not defined.']]},
+ {t:'if and else', l:'The controlling expression picks one path. 0 is false. Any value that is NOT 0 is true.',
+  v:P('if (i > 25) {\n  j = i - 25;\n} else if (i &lt; 25) {\n  j = i + 25;\n} else {\n  j = i;\n}') + T(['Value','As a condition'],[['0, 0.0, NULL','false'],['1, -1, 42, 0.5','true'],['true, false','keywords in C23 (before: stdbool.h)']])},
+ {t:'switch', l:'switch jumps to the case label that matches. It runs from there until a break or the end. With no break, it FALLS THROUGH into the next case.',
+  v:P('switch (arg) {\n  case \'m\': puts("This is a magpie.");\n            break;\n  case \'r\': puts("This is a raven.");\n            break;\n  default:  puts("Unknown corvid.");\n}') + NOTE('Each case value must be unique and an INTEGER CONSTANT expression (\'m\', 3, an enum constant). case x: and case "abc": do not compile. default runs when no case matches.')},
+ {t:'Run it: fall through', l:'The break after raven is missing. Watch what happens.',
+  code:['char arg = \'r\';','switch (arg) {','  case \'m\': puts("magpie");','            break;','  case \'r\': puts("raven");','  case \'j\': puts("jay");','            break;','  default:  puts("unknown");','}'],
+  frames:[{at:0,s:{arg:'\'r\''}},{at:1,n:'Jump to the label that matches: case \'r\'.'},{at:4,o:'raven\n'},{at:5,o:'jay\n',n:'No break, so it falls through into case \'j\'.'},{at:6,n:'break ends the whole switch.'},{at:8,n:'default never runs: a case matched and the break stopped it.'}]},
+ {t:'Check', l:'', q:[
+  ['Same switch, but arg = \'x\'. What prints?',['unknown','Nothing','magpie','A compile error'],'No case matches, so control goes to default.'],
+  ['Same switch, but arg = \'m\' and ALL breaks are removed. What prints?',['magpie raven jay unknown','magpie','magpie raven','unknown'],'With no break, it runs to the end of the switch.'],
+  ['Which case label does NOT compile?',['case "m":','case \'m\':','case 3:','case 2 + 1:'],'A string is not an integer constant expression.'],
+  ['int i = 10, j; if (i > 25) j = i - 25; else if (i < 25) j = i + 25; else j = i; What is j?',['35','10','-15','25'],'10 < 25, so j = 10 + 25.'],
+  ['if (-1) puts("yes"); else puts("no"); What prints?',['yes','no','Nothing','A compile error'],'Every nonzero value is true.']]},
+ {t:'for loops', l:'for (clause1; condition2; expression3) body. The four parts: the loop variable, the condition, the update (after EACH pass), and the body.',
+  v:P('for (size_t i = 0; i &lt; 5; ++i)\n     <i>variable    condition  update</i>\n\nfor (size_t i = 10; i; --i)    <i>10 … 1</i>\n<i>i is the condition: it stops at 0</i>\n\nfor (size_t i = 9; i &lt;= 9; --i) <i>9 … 0</i>\n<i>0 - 1 wraps to SIZE_MAX > 9: it stops</i>\n\nfor (;;) { … if (done) break; }\n<i>no condition: runs until break</i>')},
+ {t:'Run it: the wraparound loop', l:'This loop counts DOWN to 0 with an unsigned i. It uses the wraparound to stop.',
+  code:['for (size_t i = 9; i <= 9; --i)','  printf("%zu ", i);'],
+  frames:[{at:0,s:{i:'9'},n:'9 <= 9 is true.'},{at:1,o:'9 '},{at:1,s:{i:'8'},o:'8 ',n:'--i, then 8 <= 9 is true.'},{at:1,s:{i:'1 … 0'},o:'7 6 5 4 3 2 1 0 '},{at:0,s:{i:'SIZE_MAX'},n:'--i on 0 wraps to SIZE_MAX. SIZE_MAX <= 9 is false: the loop ends after 10 passes.'}]},
+ {t:'while, do-while, break, continue', l:'while checks FIRST, so it can run 0 times. do-while checks AFTER the body, so it always runs at least once.',
+  v:P('int n = 0;\nwhile (n > 0) {\n  printf("%d ", n); --n;\n}\n<i>prints nothing</i>\n\nint n = 0;\ndo {\n  printf("%d ", n); --n;\n} while (n > 0);\n<i>prints 0</i>') + T(['Keyword','Effect'],[['continue','skips the rest of the body; a for loop then runs its update'],['break','leaves the loop at once; no condition check']])},
+ {t:'Run it: continue and break', l:'continue skips one pass. break ends the whole loop.',
+  code:['for (int i = 0; i < 6; i++) {','  if (i == 1) continue;','  if (i == 4) break;','  printf("%d ", i);','}'],
+  frames:[{at:3,s:{i:'0'},o:'0 '},{at:1,s:{i:'1'},n:'continue: skip printf, go to i++.'},{at:3,s:{i:'2'},o:'2 '},{at:3,s:{i:'3'},o:'3 '},{at:2,s:{i:'4'},n:'break: leave the loop. i = 5 never happens.'},{at:4,n:'Output: 0 2 3'}]},
+ {t:'Check', l:'', q:[
+  ['int n = 5; while (n > 0) { printf("%d ", n); --n; } What prints?',['5 4 3 2 1','5 4 3 2 1 0','4 3 2 1 0','Nothing'],'When n is 0, 0 > 0 is false.'],
+  ['int n = 0; do { printf("%d ", n); --n; } while (n > 0); What prints?',['0','Nothing','0 -1','An infinite loop'],'do-while runs the body once before it checks.'],
+  ['How many times does for (size_t i = 10; i; --i) run?',['10','11','9','Forever'],'i goes 10 … 1. At 0 the condition is false.'],
+  ['In a for loop, what does continue do?',['It skips the rest of the body and runs the update','It ends the loop','It restarts the loop at clause1','It skips the next pass'],'The loop goes on with the next pass.'],
+  ['int x = 0, c = 0; while (x < 10) { x += 3; c++; } What are x and c?',['x = 12, c = 4','x = 9, c = 3','x = 10, c = 4','x = 12, c = 3'],'x goes 3, 6, 9, 12. At 12, 12 < 10 is false.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

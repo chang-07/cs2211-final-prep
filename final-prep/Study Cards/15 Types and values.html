@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 15. Types and values</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '15. Types and values (L7)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const NOTE = s => `<p style="font-size:13px;color:var(--muted-foreground)">${s}</p>`;
+const STEPS = [
+ {t:'The abstract state machine', l:'A C program describes an abstract state machine. The compiler must only reproduce the OBSERVABLE states: what a user of the program can see.',
+  v:T(['Word','Meaning'],[['value','the state we are in (always a number, or something that becomes a number)'],['type','what the state represents'],['representation','how the state is told apart (its binary form)']]) + NOTE('The compiler can optimize. Example: it uses a shift in place of x * 8. The output is the same, so this is allowed. This is one reason C is fast.')},
+ {t:'Program state and static types', l:'The state of a program has three parts. C is STATICALLY typed: every value has a type that is known at compile time.',
+  v:T(['Part of the state','Example'],[['the executable + current point of execution','which line runs now'],['the data','the values of all objects now'],['external intervention','user input']]) + NOTE('The SOURCE CODE is not part of the state. The type of a value decides which operations you can do on it.')},
+ {t:'Check', l:'', q:[
+  ['Is C statically typed or dynamically typed?',['Statically typed','Dynamically typed','Both','Neither'],'Every type is known at compile time.'],
+  ['Which of these is NOT an element of a program\'s state?',['The source code','The current point of execution','The executable','Program data'],'The state is the executable + point of execution, the data, and external input.'],
+  ['Why can the compiler change x * 8 into a shift?',['Only the observable states must be the same','The C standard forbids *','A shift gives a different answer','The compiler never changes code'],'The output does not change, so the compiler is free to optimize.'],
+  ['Which word means "what the state represents"?',['Type','Value','Representation','Object'],'Value = the state. Type = what it represents. Representation = its binary form.']]},
+ {t:'Basic types', l:'Types come at two levels. Keywords (int, double) come from C itself. Typedefs (size_t, int32_t) come from header files.',
+  v:T(['Types','Class'],[['signed char, short, int, long, long long','signed'],['bool, unsigned char, unsigned short, unsigned, unsigned long, unsigned long long','unsigned'],['float, double, long double','floating'],['char','char']]) + NOTE('Narrow types (char, short, bool) are PROMOTED to int in arithmetic.') + T(['Type','sizeof on GAUL'],[['char','1 byte (always)'],['int, float','4 bytes'],['long, double, size_t','8 bytes']])},
+ {t:'Signed vs unsigned', l:'An unsigned type has no negative values, so its maximum is about two times larger. A higher rank always holds every value of a lower rank.',
+  v:T(['Type (32 bits)','Range'],[['int','-2,147,483,648 to 2,147,483,647 (2^31 - 1)'],['unsigned','0 to 4,294,967,295 (2^32 - 1)']]) + P('INT_MAX    2147483647   <i>from &lt;limits.h&gt;</i>\nUINT_MAX   4294967295\nSIZE_MAX   18446744073709551615') + NOTE('For each rank, the non-negative signed values are a strict subset of the unsigned values.')},
+ {t:'Which type should you choose?', l:'Pick the type from what the value MEANS. These are the lecture rules of thumb.',
+  v:T(['Type','Use it for'],[['size_t','sizes, counts, indexes (ordinal numbers)'],['unsigned','small quantities that are never negative'],['int (signed)','whole numbers that can be negative'],['double','floating-point calculations (averages, ratios)'],['double complex','complex numbers'],['time_t','calendar time'],['clock_t','processor time']])},
+ {t:'Check', l:'', q:[
+  ['You must calculate the average grade for this class. Which type do you use?',['double','size_t','short int','long int'],'An average has a fractional part, so it needs floating point.'],
+  ['You must track the temperature change from one day to the next, in whole degrees. Which type do you use?',['int','size_t','unsigned','double'],'Whole numbers, but a change can be negative. So use a signed int.'],
+  ['You must store the number of elements in an array. Which type do you use?',['size_t','double','int','char'],'size_t is for sizes and counts.'],
+  ['On a system with a 32-bit int, what is the largest unsigned int?',['4,294,967,295','2,147,483,647','65,535','2^32'],'2^32 - 1. The largest int is 2^31 - 1.']]},
+ {t:'Literals', l:'A literal writes a value into the code. The prefix tells the base. All four integer literals below are the same value: 63.',
+  v:T(['Literal','Kind'],[['63','decimal'],['077','octal: starts with 0'],['0x3f','hexadecimal: starts with 0x'],['0b111111','binary: starts with 0b (new in C23)'],['1.7E-13','floating: 1.7 × 10^-13'],['\'a\'','character: an int, 97 in ASCII'],['"Hi"','string literal']]) + P('\'0\' = 48    \'A\' = 65    \'a\' = 97\n"Hello, " "world"  <i>→ "Hello, world"</i>\n-26               <i>unary - applied to 26</i>') + NOTE('Literals are never negative. Adjacent string literals are joined.')},
+ {t:'Check', l:'', q:[
+  ['Which of the following is NOT 0?',['\'0\'','0x0','00','0'],'\'0\' is the character zero. Its value is 48 in ASCII.'],
+  ['What is the value of the octal literal 032?',['26','32','50','18'],'3 × 8 + 2 = 26. A leading 0 means octal.'],
+  ['What is the value of 0x1A?',['26','16','110','1A is not valid'],'1 × 16 + 10 = 26.'],
+  ['What string does "Hello, " "world" give?',['"Hello, world"','A compile error','"Hello, "','Two separate strings'],'Adjacent string literals are joined into one.'],
+  ['How does C see the literal -26?',['26 with the unary - operator applied','A negative literal','An octal literal','A character'],'Literals are never negative.']]},
+ {t:'Run it: characters are ints', l:'A char holds a small integer. %c prints it as a character. %d prints it as a number. (characters.c)',
+  code:['char ch;','int i;','i = \'d\';','ch = 57;','printf("%c %d\\n", i, ch);','printf("%d %c\\n", i, ch);','printf("%c %d\\n", ++i, ++ch);'],
+  frames:[{at:2,s:{i:'100'},n:'\'d\' is 100 in ASCII. An int can hold it.'},{at:3,s:{ch:'57'},n:'57 is the code of the character \'9\'.'},{at:4,o:'d 57\n',n:'%c shows 100 as d. %d shows 57 as a number.'},{at:5,o:'100 9\n',n:'Same values, other formats.'},{at:6,s:{i:'101',ch:'58'},o:'e 58\n',n:'++ adds 1 first. 101 is \'e\'.'}]},
+ {t:'Implicit conversion', l:'When an operator gets an int and a double, C converts the int to double first. The division TYPE comes from the operands, not from the variable you store into.',
+  v:T(['Code','Result'],[['7 / 2','3 (int / int: the fraction is cut)'],['7 / 2.0','3.5 (int / double → double)'],['double d = 7 / 2;','3.0 (the division is int, THEN it is stored)'],['int j = 3.99;','3 (truncated toward 0)'],['(int) -3.7','-3 (toward 0, not down)']]) + NOTE('Avoid mixing signed and unsigned: -1 &lt; 1u is 0 (false). The -1 becomes UINT_MAX.')},
+ {t:'Casting', l:'A cast converts a value: (type-name) expression. The cast binds tighter than / and *, so it applies to the next operand only.',
+  v:P('float fl = 3.14159;\nint j = (int) fl;          <i>3</i>\n\nint i = 27, k = 10;\ni / k                      <i>2</i>\n(float) i / k              <i>2.7: i is cast, then /</i>\n(float) (i / k)            <i>2.0: / first, then cast</i>')},
+ {t:'Run it: casting', l:'This trace joins casting.c and more_casting.c. Watch where the cast goes.',
+  code:['int i = 27, j = 10;','printf("%d\\n", i / j);','printf("%f\\n", (float) i / j);','printf("%f\\n", (float)(i / j));','float fl = 3.14159;','int k = (int) fl;','printf("%f %d\\n", fl, k);'],
+  frames:[{at:0,s:{i:'27',j:'10'}},{at:1,o:'2\n',n:'int / int: 2.7 is cut to 2.'},{at:2,o:'2.700000\n',n:'i becomes 27.0 first. 27.0 / 10 is a float division.'},{at:3,o:'2.000000\n',n:'i / j is 2 first. The cast only makes 2.0.'},{at:4,s:{fl:'3.14159'}},{at:5,s:{k:'3'},n:'The cast cuts the fraction.'},{at:6,o:'3.141590 3\n',n:'%f prints 6 decimal places.'}]},
+ {t:'Check', l:'', q:[
+  ['What is the resulting type of double / int in C?',['double','int','size_t','long int'],'The int is converted to double.'],
+  ['int i = 27, j = 10; What is (float) i / j?',['2.7','2.0','2','27'],'The cast applies to i first. Then the division is a float division.'],
+  ['double d = 7 / 2; What is d?',['3.0','3.5','4.0','A compile error'],'7 / 2 is int division (3). Then 3 is stored as 3.0.'],
+  ['What is (int) -3.7?',['-3','-4','3','-3.7'],'A cast to int cuts toward 0.'],
+  ['What is the value of -1 < 1u?',['0 (false)','1 (true)','-1','A compile error'],'-1 converts to unsigned (UINT_MAX), which is not less than 1.']]},
+ {t:'Overflow and wraparound', l:'Unsigned arithmetic wraps around: the result is taken modulo 2^N. This is defined. Signed overflow (INT_MAX + 1) is UNDEFINED behaviour.',
+  v:T(['Code','Result'],[['unsigned char c = 255; c++;','c = 0'],['size_t x = 0; x - 1','SIZE_MAX'],['4000000000u + 500000000u','205032704'],['INT_MAX + 1','undefined behaviour'],['0.1 + 0.2 == 0.3','0 (false)']]) + NOTE('Floating-point literals are often approximations. Do not compare doubles with ==.')},
+ {t:'Run it: practice exam Q2', l:'An unsigned char holds 0 to 255 only. So ch < 256 is always true.',
+  code:['int n = 0;','unsigned char ch;','for (ch = 0; ch < 256; ch++)','  n++;','printf("%d", n);'],
+  frames:[{at:0,s:{n:'0'}},{at:2,s:{ch:'0'},n:'0 < 256 is true.'},{at:3,s:{n:'1'}},{at:3,s:{ch:'255',n:'256'},n:'Many loops later: ch = 255.'},{at:2,s:{ch:'0'},n:'ch++ wraps 255 to 0. 0 < 256 is true again.'},{at:3,s:{n:'257'},n:'The loop never ends. printf never runs, so nothing prints.'}]},
+ {t:'Check', l:'', q:[
+  ['Practice Q2: the loop for (ch = 0; ch < 256; ch++) n++; uses unsigned char ch. What is the output?',['Nothing: the loop is infinite','256','0','An unsigned char overflow error message'],'ch can never reach 256. C prints no overflow message.'],
+  ['If x is a size_t with value 0, what is x - 1?',['SIZE_MAX','-1','0','It is undefined for size_t'],'Unsigned types wrap around. They are never negative.'],
+  ['unsigned a = 4000000000, b = 500000000; What is a + b?',['205032704','4500000000','-205032704','Undefined behaviour'],'4500000000 - 2^32 = 205032704. (The comment in overflow.c says 2094967296: that is wrong.)'],
+  ['int x = INT_MAX; x + 1 is …',['Undefined behaviour','INT_MIN, always','0','A compile error'],'Only UNSIGNED overflow is defined to wrap.'],
+  ['What does 0.1 + 0.2 == 0.3 most likely give?',['0 (false)','1 (true)','0.3','A compile error'],'The literals are approximations.']]},
+ {t:'Initializers and named constants', l:'Always initialize. {} sets any type to 0 (C23). Give special values a name: enum, #define, or const.',
+  v:P('int a = {};      <i>0 (C23 default initializer)</i>\n\nenum day { Monday, Tuesday, Wednesday };\n           <i>0       1        2</i>\nenum { A, B = 5, C };   <i>A = 0, C = 6</i>\n\n#define PI 3.14159\n<i>no =, no ;, UPPERCASE by convention</i>\n\nconst double pi = 3.14159;\n<i>a variable you cannot change</i>') + NOTE('#define: the PREPROCESSOR swaps the text PI for 3.14159 before compilation. Enum constants have type signed int.')},
+ {t:'Check', l:'', q:[
+  ['Which of the following defines a named constant that holds the value 10?',['#define X 10','size_t x = 10;','constant double x = 10;','None of the above'],'constant is not a C keyword (const is). size_t x = 10 can change.'],
+  ['enum day { Monday, Tuesday, Wednesday }; What is Wednesday?',['2','3','1','"Wednesday"'],'Enum values start at 0.'],
+  ['enum { A, B = 5, C }; What is C?',['6','2','5','0'],'After an explicit value, counting goes on from it.'],
+  ['When is PI replaced by 3.14159 in #define PI 3.14159?',['Before compilation, by the preprocessor','At run time','At link time','Never: it is a variable'],'The preprocessor does a text swap.'],
+  ['int a = {}; What is a? (C23)',['0','Undefined','1','A compile error'],'The default initializer sets integers to 0 and floats to 0.0.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

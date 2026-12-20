@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 4. Dynamic allocation</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '4. Dynamic allocation (L18)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const STEPS = [
+ {t:'Pointers in 20 seconds', l:'Every variable lives at a memory address. A pointer is a variable that stores an address. *p means "the thing p points to".',
+  v:P('int x = 5;      x  [ 5 ]   at address 1000\nint* p = &x;    p  [1000] ──→ x\n\n&x   → 1000   <i>(address of x)</i>\n*p   → 5      <i>(follow p)</i>\n*p = 9;  → now x is 9') },
+ {t:'Why dynamic allocation?', l:'Normal arrays have a fixed size. Sometimes you only learn the size while the program runs. Then you ask for memory from the heap.',
+  v:P('int a[100];          <i>size fixed when you compile</i>\n\nint* a = malloc(n * sizeof(int));\n                     <i>size chosen while running</i>\n\nUsed for: strings and arrays that grow,\nlinked lists, trees') },
+ {t:'The four functions', l:'All are in <stdlib.h>. The first three return void* (a pointer to any type), or nullptr if there is no memory.',
+  v:T(['Call','Does'],[['malloc(bytes)','gives a block, NOT cleared (garbage)'],['calloc(n, size)','gives n × size bytes, all set to 0'],['realloc(p, bytes)','resizes the block p points to'],['free(p)','gives the block back']]) },
+ {t:'Check', l:'', q:[
+  ['Which function gives memory that is already set to 0?',['calloc','malloc','realloc','free'],'calloc clears every bit. malloc leaves garbage.'],
+  ['What does malloc return when there is no memory left?',['nullptr','0 bytes of memory','It stops the program','A random pointer'],'You must check for nullptr every time.'],
+  ['Which header declares malloc and free?',['<stdlib.h>','<stdio.h>','<string.h>','<malloc.c>'],'The allocation functions are in stdlib.h.']]},
+ {t:'malloc counts BYTES', l:'Multiply by sizeof the element type. A string needs one more byte for the \\0 at the end.',
+  v:P('int* a = malloc(n * sizeof(int));   <i>n ints</i>\nchar* s = malloc(n + 1);            <i>n chars + \\0</i>\n\n✗ malloc(n)  for n ints → only n bytes!\n  (an int is 4 bytes)') },
+ {t:'Always check for nullptr', l:'If malloc fails and you use the pointer anyway, the program crashes. !p is the short way to test it.',
+  v:P('p = malloc(10000);\nif (p == nullptr)     <i>or: if (!p)</i>\n{\n    printf("malloc failed\\n");\n    exit(EXIT_FAILURE);\n}') },
+ {t:'Run it: a heap array', l:'Watch the block on the heap. ? means garbage.',
+  code:['int n = 3;','int* a = malloc(n * sizeof(int));','if (a == nullptr) exit(1);','for (int i = 0; i < n; i++)','    a[i] = i * 10;','free(a);','a = nullptr;'],
+  frames:[{at:0,s:{n:'3'}},{at:1,s:{a:'→ [ ?, ?, ? ]  (12 bytes)'},n:'3 × 4 = 12 bytes. malloc does not clear them.'},{at:2,n:'a is not null, so we continue.'},{at:4,s:{a:'→ [ 0, 10, 20 ]'},n:'The loop fills it. You can use a[i] like a normal array.'},{at:5,s:{a:'→ (freed block)'},n:'The block is given back. a still holds the old address: a dangling pointer.'},{at:6,s:{a:'nullptr'},n:'Set it to nullptr so no one uses the old address.'}]},
+ {t:'Check', l:'', q:[
+  ['You need space for 20 doubles. Which call is right?',['malloc(20 * sizeof(double))','malloc(20)','malloc(sizeof(20))','malloc(double[20])'],'malloc counts bytes. A double is 8 bytes.'],
+  ['You need a string that holds up to 5 characters. How many bytes?',['6','5','4','10'],'5 characters + 1 for the \\0.'],
+  ['int* a = malloc(3 * sizeof(int)); What is in a[0] now?',['Garbage (unknown)','0','nullptr','3'],'malloc does not clear the memory. calloc would give 0.']]},
+ {t:'Run it: concat', l:'concat("abc", "def") returns a NEW string. It does not change s1 or s2.',
+  code:['char* concat(const char* s1,','             const char* s2) {','  char* r = malloc(strlen(s1)','               + strlen(s2) + 1);','  if (r == nullptr)','      exit(EXIT_FAILURE);','  strcpy(r, s1);','  strcat(r, s2);','  return r;','}'],
+  frames:[{at:0,s:{s1:'"abc"',s2:'"def"'}},{at:2,s:{r:'→ [? ? ? ? ? ? ?]'},n:'3 + 3 + 1 = 7 bytes. The +1 is for \\0.'},{at:4,n:'Not null. Continue.'},{at:6,s:{r:'→ [a b c \\0 ? ? ?]'},n:'strcpy copies s1 and its \\0.'},{at:7,s:{r:'→ [a b c d e f \\0]'},n:'strcat adds s2 where the \\0 was.'},{at:8,o:'returns r → "abcdef"\n',n:'The caller must free this string later.'}]},
+ {t:'Check', l:'', q:[
+  ['Why the + 1 in malloc(strlen(s1) + strlen(s2) + 1)?',['For the \\0 at the end','For safety only','strlen counts from 1','For the pointer'],'strlen does not count \\0, but the string needs it.'],
+  ['Who must free the string that concat returns?',['The caller, when it is done with it','concat, before it returns','Nobody: C frees it','The operating system, right away'],'If concat freed it, the caller would get a dangling pointer.']]},
+ {t:'calloc and structs: ->', l:'calloc(1, sizeof(T)) makes one cleared T. With a pointer to a struct, p->x is short for (*p).x.',
+  v:P('struct point { int x, y; } *pt;\npt = calloc(1, sizeof(struct point));\n                  <i>x = 0, y = 0</i>\npt->x = 10;       <i>same as (*pt).x = 10</i>\nscanf("%d", &pt->y);   <i>address of pt\'s y</i>') },
+ {t:'Check', l:'', q:[
+  ['pt points to a struct point. Which is the same as pt->y = 4?',['(*pt).y = 4','*pt.y = 4','pt.y = 4','&pt.y = 4'],'. binds tighter than *, so *pt.y means *(pt.y). You need the parentheses.'],
+  ['What does calloc(5, sizeof(double)) give?',['5 doubles, all 0.0','5 bytes','1 double set to 5','5 doubles with garbage'],'n = 5 elements of size sizeof(double), cleared.']]},
+ {t:'realloc: resize a block', l:'realloc may MOVE the block and return a new address. If it fails, it returns nullptr and the old block stays.',
+  v:P('<b>✓ safe</b>\nint* temp = realloc(a, 2 * n * sizeof(int));\nif (temp == nullptr) { <i>/* a is still valid */</i> }\nelse a = temp;\n\n<b>✗ leak</b>\na = realloc(a, ...);\n<i>fail → a = nullptr → old block is lost</i>') },
+ {t:'Check', l:'', q:[
+  ['Why is a = realloc(a, size); risky?',['If it fails, a becomes nullptr and the old block is lost','realloc never moves the block','It frees a twice','It is a syntax error'],'Nothing points to the old block any more, so it leaks.'],
+  ['realloc makes a block bigger. What may happen to its address?',['It may change, so use the returned pointer','It never changes','It becomes nullptr always','It is freed'],'If there is no room in place, realloc copies the data to a new block.']]},
+ {t:'Run it: a memory leak', l:'Garbage is memory that no pointer can reach. Leaving garbage is a memory leak. C has no garbage collector.',
+  code:['p = malloc(...);','q = malloc(...);','p = q;'],
+  frames:[{at:0,s:{p:'→ block A'}},{at:1,s:{q:'→ block B'}},{at:2,s:{p:'→ block B','block A':'no pointer → GARBAGE'},o:'memory leak\n',n:'Fix: call free(p) BEFORE p = q.'}]},
+ {t:'Dangling pointers and the rules', l:'free(p) frees the block, but p keeps the old address. Using it again is a bug.',
+  v:P('char* p = malloc(4);\nfree(p);\nstrcpy(p, "abc");   <i>✗ dangling pointer</i>') + T(['Rules for free',''],[['once','free each block exactly once'],['only','free only what malloc/calloc/realloc gave'],['free(nullptr)','is safe: it does nothing'],['after','set the pointer to nullptr']]) },
+ {t:'Check', l:'', q:[
+  ['p = malloc(8); q = p; free(p); free(q); What is wrong?',['The same block is freed twice','Nothing','q is a leak','malloc(8) is too small'],'q points to the same block. Free each block once.'],
+  ['int x = 5; int* p = &x; free(p); Is this OK?',['No: x did not come from malloc','Yes','Yes, if p is set to nullptr after','Only with calloc'],'Only free memory that an allocation function gave you.'],
+  ['What is a memory leak?',['Heap memory that nothing points to and was not freed','A pointer to freed memory','Calling free(nullptr)','Reading past the end of an array'],'A pointer to freed memory is a dangling pointer, which is a different bug.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

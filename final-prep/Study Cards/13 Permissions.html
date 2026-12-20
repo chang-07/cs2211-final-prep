@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 13. Permissions</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '13. Permissions (L9)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const PERM = (s) => { const lab = ['type','u','u','u','g','g','g','o','o','o']; const col = i => i===0 ? 'var(--muted-foreground)' : ['var(--chart-1)','var(--chart-2)','var(--chart-3)'][Math.floor((i-1)/3)]; return '<table><tr>' + [...s].map((c,i) => `<td style="text-align:center;font-family:var(--font-mono);font-size:18px;color:${col(i)};font-weight:700">${c}</td>`).join('') + '</tr><tr>' + lab.map((l,i) => `<td style="text-align:center;font-size:11px;color:${col(i)}">${l}</td>`).join('') + '</tr></table>'; };
+const STEPS = [
+ {t:'Why permissions?', l:'Linux has many users. Each file has permissions in its metadata. They are NOT inherited from the directory above.',
+  v:T(['Account fact','Detail'],[['username','each user has one'],['groups','a user can be in one or many'],['default group','on GAUL, same name as the user, 1 member'],['cs-user','every GAUL user is also in this group'],['id','shows your user and your groups']]) + P('$ id\nuid=2001(ana) gid=2001(ana)\ngroups=2001(ana),2002(cs-user)')},
+ {t:'Reading a permission string', l:'10 characters. The first is the file type. Then 3 groups of rwx: user (owner), group, other. A dash means "not allowed".',
+  v:PERM('drwxr-x---') + T(['Part','Meaning'],[['d','directory (- = regular file, l = link)'],['u: rwx','the owner can read, write, execute'],['g: r-x','the group can read and execute'],['o: ---','everyone else: nothing']]) + '<p style="font-size:13px;color:var(--muted-foreground)">2⁹ = 512 possible combinations.</p>'},
+ {t:'r, w, x: file vs directory', l:'The same letter means different things on a directory. Links ignore their own permissions.',
+  v:T(['','Regular file','Directory'],[['r','view the contents','list the file names (ls)'],['w','change the contents','create, delete, rename files inside (needs x too)'],['x','run it as a program','enter it (cd), see file details, open files']])},
+ {t:'Check', l:'', q:[
+  ['-rwxr--r--: what can the GROUP do?',['Read only','Read and write','Read, write, execute','Nothing'],'Characters 5-7 are the group: r--.'],
+  ['What does the first character d in drwx------ mean?',['It is a directory','It can be deleted','It is the default','The owner is d'],'- means a regular file.'],
+  ['A directory has r but not x for you. Can you cd into it?',['No: cd needs x','Yes','Only as root','Only with ls'],'x on a directory = enter it.'],
+  ['You have w and x on a directory. A file in it is read-only for you. Can you delete the file?',['Yes: deleting changes the DIRECTORY','No: the file is read-only','Only with chmod','Only if you own the file'],'Create, delete and rename are directory operations.']]},
+ {t:'Viewing and owners', l:'ls -l shows permissions in long format. stat shows all the metadata. chown changes the owner and group.',
+  v:P('$ ls -l notes.txt\n-rw-r----- 1 ana cs-user 512\n           Dec 1 10:00 notes.txt') + T(['Field','Meaning'],[['-rw-r-----','permissions'],['1','hard links'],['ana','owner (user)'],['cs-user','group'],['512','size in bytes'],['Dec 1 10:00','last modified'],['notes.txt','file name']]) + T(['Command','Does'],[['chown bob f','owner → bob'],['chown :staff f','group → staff'],['chown bob:staff f','both'],['chgrp staff f','group → staff'],['chown -R bob dir','dir and everything below it']])},
+ {t:'chmod: symbolic mode', l:'WHO (u g o a), then HOW (+ add, - remove, = set exactly), then WHAT (r w x). Who you do not name keeps its permissions.',
+  v:P('chmod u+x run.sh      <i>add x for user</i>\nchmod g-w f           <i>remove w from group</i>\nchmod o=r f           <i>other: exactly r</i>\nchmod a=r f           <i>everyone: exactly r</i>\nchmod ug=rwx f        <i>user and group: rwx</i>\nchmod u=rwx,go-x f    <i>comma: two changes</i>\nchmod -R g+r dir      <i>recursive</i>')},
+ {t:'Run it: symbolic chmod', l:'This is the lecture chain, tested on GAUL. The file starts as -rw-rw----. Watch only the category each command names.',
+  code:['$ chmod u=rwx f','$ chmod g-wx f','$ chmod o+r f','$ chmod a=r f','$ chmod ug=rwx f','$ chmod u=rwx,go-x f'],
+  frames:[{at:0,s:{f:'-rwxrw----'},n:'u is SET to rwx. g and o do not change.'},{at:1,s:{f:'-rwxr-----'},n:'Remove w and x from g. g had no x, so only w goes.'},{at:2,s:{f:'-rwxr--r--'},n:'Add r for other.'},{at:3,s:{f:'-r--r--r--'},n:'= sets EXACTLY r for all three. w and x are removed.'},{at:4,s:{f:'-rwxrwxr--'},n:'User and group are set to rwx. Other keeps r--.'},{at:5,s:{f:'-rwxrw-r--'},n:'u = rwx (no change). Remove x from g and o. o had no x.'}]},
+ {t:'Check', l:'', q:[
+  ['f is -rw-r--r--. After chmod g+w f, what is it?',['-rw-rw-r--','-rw-r--rw-','-rwxr--r--','--w-------'],'Only the group gets w.'],
+  ['f is -rwxrwxrwx. After chmod go=r f, what is it?',['-rwxr--r--','-r--r--r--','-rwx------','-rwxrwxr--'],'= sets group and other to exactly r. User keeps rwx.'],
+  ['Which lets ONLY you run script.sh, without changing other permissions?',['chmod u+x script.sh','chmod a+x script.sh','chmod u=x script.sh','chmod 100 script.sh'],'u=x would remove your r and w.'],
+  ['What does a mean in chmod a-w f?',['all: user, group and other','append','admin','any file'],'a = ugo.']]},
+ {t:'chmod: numeric mode', l:'Each category is one octal digit: r = 4, w = 2, x = 1. Add them. Numeric mode always sets ALL three categories.',
+  v:T(['Digit','Binary','Perms'],[['7','111','rwx'],['6','110','rw-'],['5','101','r-x'],['4','100','r--'],['3','011','-wx'],['2','010','-w-'],['1','001','--x'],['0','000','---']]) + P('chmod 754 f   <i>u=7 rwx  g=5 r-x  o=4 r--</i>\n<i>No + or -: you cannot keep old bits.</i>')},
+ {t:'Run it: numeric chmod', l:'Read each digit as user, group, other. Split each digit into 4 + 2 + 1.',
+  code:['$ chmod 700 f','$ chmod 740 f','$ chmod 644 f','$ chmod 755 f','$ chmod 004 f','$ chmod 777 f'],
+  frames:[{at:0,s:{f:'-rwx------'},n:'7 = 4+2+1 = rwx. 0 = nothing. Private.'},{at:1,s:{f:'-rwxr-----'},n:'4 = r for the group.'},{at:2,s:{f:'-rw-r--r--'},n:'6 = 4+2 = rw. A normal text file.'},{at:3,s:{f:'-rwxr-xr-x'},n:'5 = 4+1 = r-x. A normal program or directory.'},{at:4,s:{f:'-------r--'},n:'Only OTHER can read. Odd, but legal.'},{at:5,s:{f:'-rwxrwxrwx'},n:'Everyone can do everything. Not safe: avoid it.'}]},
+ {t:'Check', l:'', q:[
+  ['chmod 600 f. What can the USER do?',['rw','r','rwx','Nothing'],'6 = 4 + 2 = read and write.'],
+  ['chmod 742 f. What can the GROUP do?',['r','w','x','rwx'],'The middle digit is the group: 4 = r.'],
+  ['Which number gives -rwxr-x---?',['750','751','650','740'],'rwx = 7, r-x = 5, --- = 0.'],
+  ['Which number gives -rw-rw-r--?',['664','662','644','766'],'rw- = 6, rw- = 6, r-- = 4.'],
+  ['Can numeric mode add one bit and keep the rest?',['No: it always sets all three digits','Yes, with +','Yes, with -R','Only for the user'],'Use symbolic mode for that.']]},
+ {t:'umask: block bits on new files', l:'New files start at 666 (-rw-rw-rw-). New directories start at 777. The umask lists the bits to BLOCK. Ignore its first digit.',
+  v:P('final = default & ~umask\n\n<i>Rule: remove every bit that is set in the umask.</i>\n<i>Do NOT just subtract digits.</i>') + T(['Command','Does'],[['umask','show it (numeric), e.g. 0077'],['umask -S','show it in symbolic mode'],['umask 022','set it for this session']]) + '<p style="font-size:13px;color:var(--muted-foreground)">The lecture says the GAUL default is 0077: the owner gets all, group and other get nothing.</p>'},
+ {t:'Run it: umask 0113', l:'Work bit by bit. A 1 in the umask removes that bit from the default 666.',
+  code:['umask     0113 → 113','  binary  001 001 011','~umask    110 110 100','default   110 110 110  (666)','AND       110 110 100','final     664  -rw-rw-r--'],
+  frames:[{at:0,n:'Drop the first digit: 113.'},{at:1,n:'1 = --x, 1 = --x, 3 = -wx. These bits are blocked.'},{at:2,n:'Flip every bit.'},{at:3,n:'A new regular file asks for rw-rw-rw-.'},{at:4,n:'Keep a bit only if it is 1 in BOTH lines.'},{at:5,s:{'new file':'-rw-rw-r--'},n:'Subtraction would give 666 - 113 = 553: WRONG. The x bits were never there to remove.'}]},
+ {t:'Check', l:'', q:[
+  ['umask 0002, default 666. What are the new file permissions?',['-rw-rw-r--','-rw-r--r--','-rwxrwxr-x','-rw-rw-rw-'],'2 blocks w for other: 6 6 4.'],
+  ['umask 0077, default 666. New file?',['-rw-------','-rwx------','----------','-rw-r--r--'],'077 blocks everything for group and other.'],
+  ['umask 022. You make a new DIRECTORY (default 777). What is it?',['drwxr-xr-x','drwxrwxrwx','drw-r--r--','drwxr--r--'],'777 with w removed from group and other: 755.'],
+  ['umask 0377, default 666. New file?',['-r--------','-rw-------','-r-x------','---x------'],'3 blocks w and x for the user: only r stays. 7 and 7 block all.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

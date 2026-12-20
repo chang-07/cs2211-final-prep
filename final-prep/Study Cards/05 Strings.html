@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 5. Strings</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '5. Strings (L17)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const CELLS = (cs, hot=-1) => '<table><tr>' + cs.map((_,i) => `<th style="text-align:center">${i}</th>`).join('') + '</tr><tr>' + cs.map((c,i) => `<td style="text-align:center;${i===hot?'border:2px solid var(--primary)':''}">${c}</td>`).join('') + '</tr></table>';
+const STEPS = [
+ {t:'A string is a char array + \\0', l:'C has no string type. A string is an array of chars that ends with \\0 (the null character, all bits 0). "abc" uses 4 bytes.',
+  v:CELLS(['a','b','c','\\0']) + P('""   (empty string) = just  [\\0]')},
+ {t:'"a" is not \'a\'', l:'Double quotes make a string literal: an array, used as a pointer to its first char. Single quotes make one char, which is an integer.',
+  v:T(['Write','It is'],[['\'a\'','one char = the integer 97'],['"a"','array [a, \\0], used as a pointer'],['"abc"[1]','\'b\' (you can index a literal)']]) + P('printf("abc");  <i>passes the address of a</i>')},
+ {t:'Check', l:'', q:[
+  ['How many bytes does the string "hello" use?',['6','5','4','8'],'5 letters + 1 for \\0.'],
+  ['What is "Western"[0]?',["'W'",'"W"','The whole string','0'],'Index 0 is the first character, a char.'],
+  ["Which one is an integer?",["'x'",'"x"','"xyz"','""'],"A char constant like 'x' is a small integer (its ASCII code)."]]},
+ {t:'Array or pointer?', l:'An array gets its OWN copy that you can change. A pointer to a literal points to read-only text. Do not change it.',
+  v:P('char str[] = "cat";      <i>own copy</i>\nstr[0] = \'b\';            <b>✓</b> now "bat"\n\nchar const* p = "cat";   <i>points to literal</i>\n*p = \'b\';                ✗ undefined behaviour\np = "dog";               <b>✓</b> p can point elsewhere\n\nchar* q;     <i>✗ no space yet! points nowhere</i>')},
+ {t:'Check', l:'', q:[
+  ['char* p = "abc"; *p = \'d\'; What happens?',['Undefined behaviour: a literal must not change','p becomes "dbc"','Compile error always','p becomes "d"'],'Write char const* p so the compiler stops you.'],
+  ['char s[10] = "My string"; How many chars are used, with \\0?',['10','9','11','8'],'9 characters + \\0 = 10. It just fits.'],
+  ['char* q; scanf("%s", q); What is wrong?',['q points nowhere: no space for the string','Nothing','It needs &q','%s is wrong'],'Point q at an array or at malloc memory first.']]},
+ {t:'No = and no == for strings', l:'= cannot copy into an array (except at the declaration). == compares ADDRESSES, not text. Use <string.h>.',
+  v:P('char s[10];\ns = "abc";            ✗ compile error\nstrcpy(s, "abc");     <b>✓</b>\n\nif (s1 == s2)         ✗ same address?\nif (strcmp(s1, s2) == 0)   <b>✓</b> same text?')},
+ {t:'The string library', l:'These four are the ones to know. The destination comes FIRST. If it is too small, you get undefined behaviour.',
+  v:T(['Function','Does'],[['strlen(s)','length, NOT counting \\0'],['strcpy(dst, src)','copy src into dst'],['strcat(dst, src)','add src to the end of dst'],['strcmp(a, b)','&lt;0, 0, or &gt;0']])},
+ {t:'Run it: copy and join', l:'Watch the 8-char array s. A ? cell is garbage.',
+  code:['char s[8];','strcpy(s, "hi");','strcat(s, "you");','size_t n = strlen(s);','strcat(s, "!!!");'],
+  frames:[{at:0,s:{s:'? ? ? ? ? ? ? ?'}},{at:1,s:{s:'h i \\0 ? ? ? ? ?'},n:'strcpy copies h, i and the \\0.'},{at:2,s:{s:'h i y o u \\0 ? ?'},n:'strcat writes over the \\0, then adds a new \\0.'},{at:3,s:{n:'5'},n:'strlen counts h i y o u. It does not count \\0.'},{at:4,o:'undefined behaviour!\n',n:'"hiyou!!!" needs 9 bytes, but s has 8. C does not check. It writes past the end.'}]},
+ {t:'Check', l:'', q:[
+  ['What is strlen("abc")?',['3','4','2','5'],'strlen does not count \\0.'],
+  ['char a[5]; strcpy(a, "hello"); What is wrong?',['"hello" needs 6 bytes, a has 5','Nothing','strcpy needs &a','The order of arguments'],'5 letters + \\0 = 6. Writing past the end is undefined behaviour.'],
+  ['Which call copies t into s?',['strcpy(s, t)','strcpy(t, s)','s = t','strcat(t, s)'],'The destination comes first, like s = t.']]},
+ {t:'strcmp: compare like a dictionary', l:'Go left to right until two chars differ. The smaller ASCII code is the smaller string. If one runs out first, it is smaller.',
+  v:T(['Call','Result'],[['strcmp("apple", "apricot")','&lt; 0  (p &lt; r at index 2)'],['strcmp("ab", "abc")','&lt; 0  (ab is shorter)'],['strcmp("cat", "cat")','0'],['strcmp("b", "a")','&gt; 0']]) + P('ASCII order:  space &lt; digits &lt; A–Z &lt; a–z')},
+ {t:'Check', l:'', q:[
+  ['strcmp("Zoo", "apple") returns what?',['A negative number','0','A positive number','An error'],'Z is uppercase. All uppercase letters come before lowercase.'],
+  ['strcmp("abc", "ab") returns what?',['A positive number','A negative number','0','1 always'],'ab runs out first, so ab is smaller. abc is bigger.'],
+  ['Which test means "s and t have the same text"?',['strcmp(s, t) == 0','strcmp(s, t) == 1','s == t','strcmp(s, t)'],'0 means equal. A bare strcmp(s, t) in an if is true when they DIFFER.']]},
+ {t:'Printing strings', l:'%s prints up to the \\0. %.ps prints at most p chars. %ms right-aligns in a field m wide. %-ms left-aligns. puts adds a newline.',
+  v:P('char str[] = "Example";\nprintf("%.4s|", str);   → Exam|\nprintf("%9s|", str);    →   Example|\nprintf("%-9s|", str);   → Example  |\nputs(str);              → Example\\n')},
+ {t:'Reading strings', l:'scanf %s reads ONE word: it skips spaces, then stops at a space. fgets reads a whole line and keeps the \\n.',
+  v:P('Input:  Hello world\n\n<i>// no & : str is already an address</i>\nscanf("%s", str);\n  → str = "Hello"\n\nfgets(line, 100, stdin);\n  → line = "Hello world\\n"\nline[strcspn(line, "\\n")] = \'\\0\';\n  → line = "Hello world"')},
+ {t:'Check', l:'', q:[
+  ['The input is "  New York". What does scanf("%s", s) store?',['"New"','"  New York"','"New York"','"  New"'],'It skips the leading spaces and stops at the next space.'],
+  ['What does printf("%.3s", "Western") print?',['Wes','Western','ern','   Western'],'.3 means at most 3 characters.'],
+  ['fgets(buf, 10, stdin): how many chars can it read at most?',['9','10','11','Unlimited'],'One less than the size, to leave room for \\0.']]},
+ {t:'Run it: walk a string with a pointer', l:'C programmers loop with a pointer p until *p is \\0. Here s = "a,b".',
+  code:['size_t count_commas(char const* s) {','  size_t count = 0;','  for (char const* p = s;','       *p != \'\\0\'; ++p)','    if (*p == \',\')','      count++;','  return count;','}'],
+  frames:[{at:1,s:{count:'0'}},{at:2,s:{p:'→ s[0] = a'},n:'p starts at the first char.'},{at:4,n:'a is not a comma.'},{at:3,s:{p:'→ s[1] = ,'},n:'++p moves to the next char. It is not \\0, so continue.'},{at:5,s:{count:'1'},n:'It is a comma. Count it.'},{at:3,s:{p:'→ s[2] = b'}},{at:4,n:'b is not a comma.'},{at:3,s:{p:'→ s[3] = \\0'},n:'*p is \\0: the end of the string. Stop.'},{at:6,o:'returns 1\n'}]},
+ {t:'Check: exam style', l:'Practice exam Part B. Return the index of the first digit, or -1 if there is none.',
+  v:P('int first_digit_position(const char* str)\n{\n  if (str == nullptr) return -1;\n  for (int i = 0; <b>[ A ]</b>; i++)\n    if (isdigit(str[i]))\n      return <b>[ B ]</b>;\n  return -1;\n}'),
+  q:[['What goes in [ A ]?',["str[i] != '\\0'",'i < sizeof(str)',"str[i] == '\\0'",'i <= strlen(str) + 1'],'Stop at the null character. sizeof(str) is the size of the POINTER (8), not the string.'],
+     ['What goes in [ B ]?',['i','str[i]','1','i + 1'],'The question asks for the index, and i is the index.'],
+     ['What does first_digit_position("ab3d7") return?',['2','3','4','7'],'a = 0, b = 1, 3 is at index 2.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

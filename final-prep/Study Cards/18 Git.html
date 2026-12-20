@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 18. Git</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '18. Git (L4)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const NOTE = s => `<p style="font-size:13px;color:var(--muted-foreground)">${s}</p>`;
+const STEPS = [
+ {t:'Version control', l:'Version control tracks changes to source files. If you break your code, you can go back to an earlier version. A version control system automates this.',
+  v:T(['Kind','How it works','Example'],[['local','all versions on your own machine','RCS (1982)'],['centralized','one central server keeps the official copy; you get one version at a time','Subversion'],['distributed','EVERY user has the full repo and its history; a shared remote is used to collaborate','Git, Mercurial']]) + NOTE('Git: free, open source, distributed. Linus Torvalds made it for the Linux kernel. Git is NOT GitHub. This course uses Git with GitLab as the remote hosting service.')},
+ {t:'Check', l:'', q:[
+  ['What kind of version control system is Git?',['Distributed','Centralized','Local','Remote only'],'Each user has a copy of the full repository.'],
+  ['What kind of version control system is Subversion?',['Centralized','Distributed','Local','It is not a version control system'],'One central server keeps the official copy.'],
+  ['What is GitLab (or GitHub)?',['A remote hosting service for Git repos','Another name for Git','A local version control system','A Git command'],'Git is the tool. GitLab hosts shared repos.'],
+  ['In a distributed system, what does each user have?',['A full copy of the repository, history included','Only the newest version','Only the files they changed','Nothing: all files stay on the server'],'That is what "distributed" means.']]},
+ {t:'The three areas', l:'Git has three main areas. A file moves up with git add, then git commit.',
+  v:P('<b>Repository</b>\n<i>  committed files + all history</i>\n        ▲\n        │  git commit -m "msg"\n        │\n<b>Staging area</b>\n<i>  snapshots ready to commit</i>\n        ▲\n        │  git add file\n        │\n<b>Working directory</b>\n<i>  the files you edit</i>') + NOTE('Git does NOT track changes as you type. You must stage them. The remote (GitLab) holds a copy of the repo, but it is NOT one of the three areas.')},
+ {t:'Check', l:'', q:[
+  ['Which of the following is NOT one of the three main areas required by Git?',['The remote hosting service','The working directory','The staging area','The repository'],'The three areas are all on your machine.'],
+  ['Where does the git add command put the snapshot of your file?',['The staging area','The working directory','The repository','The remote hosting service'],'add stages. commit stores in the repository.'],
+  ['Where does git commit put the staged snapshots?',['The repository','The staging area','The remote hosting service','The working directory'],'A commit makes the current version of record.'],
+  ['You edit a tracked file and save it. Does Git record the change now?',['No, not until you stage and commit it','Yes, at once','Yes, at the next git status','Only if the file is in .gitignore'],'Git does not track changes as they happen.']]},
+ {t:'Set up a repository', l:'Configure Git once per machine. Then turn a directory into a repo with git init.',
+  v:P('git config --global user.name "ana"\ngit config --global user.email \\\n    "ana@uwo.ca"\ngit config --global \\\n    init.defaultBranch main\n<i>→ saved in ~/.gitconfig</i>\n\ngit init\n<i>Initialized empty Git repository</i>\nls -a\n<i>.  ..  .git</i>') + NOTE('The .git directory holds the metadata. It tells Git that this directory is a repo. It is hidden, so plain ls does not show it.')},
+ {t:'.gitignore', l:'Put a .gitignore file in the repo. It lists files that Git must not track, such as system files and build output.',
+  v:P('<i># .gitignore</i>\na.out\n*.o\n.DS_Store\n.vscode/') + NOTE('You can write it by hand or generate it (toptal.com/developers/gitignore) from your language, OS and IDE. Ignored files no longer show as untracked in git status.')},
+ {t:'Check', l:'', q:[
+  ['What is the best way to avoid committing system files you do not want in your repo?',['Create a .gitignore file that tells Git not to add them','Leave them in the staging area','Never add them to the staging area','It is not possible'],'"Never add them" fails as soon as you run git add .'],
+  ['Where does git config --global save its settings?',['~/.gitconfig','.git/config in every repo','.gitignore','/etc/git'],'--global = for your whole user account.'],
+  ['What does git init create?',['A hidden .git directory','A .gitignore file','A first commit','A GitLab project'],'.git holds the metadata of the repo.'],
+  ['Which command shows the .git directory?',['ls -a','ls','ls -l','ls .'],'Names that start with . are hidden. -a shows all.']]},
+ {t:'The everyday commands', l:'status shows the state. add stages. commit stores. Use a meaningful commit message.',
+  v:T(['Command','Effect'],[['git status','show the state of every area'],['git add file.c','stage one file'],['git add .','stage EVERYTHING in the current directory'],['git commit -m "msg"','store the staged snapshots in the repo'],['git log --oneline','list the commits']]) + T(['git status says','Meaning'],[['Untracked files','Git has never tracked this file'],['Changes to be committed','staged: the next commit will include it'],['Changes not staged for commit','tracked, changed, NOT staged yet'],['nothing to commit, working tree clean','no change since the last commit']])},
+ {t:'Run it: first commit', l:'These are real outputs from git (shortened). Watch which area each file is in.',
+  code:['git init','touch a.out; echo hi > notes.txt','git status','git add notes.txt','git status','git commit -m "Add notes"','git status'],
+  frames:[{at:0,s:{working:'(empty)',staging:'(empty)',repo:'(no commits)'},o:'Initialized empty Git repository\n'},{at:1,s:{working:'a.out notes.txt'}},{at:2,o:'No commits yet\nUntracked files:\n  a.out\n  notes.txt\n',n:'Both files are untracked.'},{at:3,s:{staging:'notes.txt'},n:'Only notes.txt is staged.'},{at:4,o:'Changes to be committed:\n  new file: notes.txt\nUntracked files:\n  a.out\n'},{at:5,s:{staging:'(empty)',repo:'notes.txt (1 commit)'},n:'The snapshot goes into the repo.'},{at:6,o:'Untracked files:\n  a.out\n',n:'a.out is still untracked. It shows every time.'}]},
+ {t:'Run it: ignore and update', l:'This continues the same repo. a.out is ignored, then notes.txt changes.',
+  code:['echo "a.out" > .gitignore','git status','echo more >> notes.txt','git status','git add .','git commit -m "Ignore a.out"','git status'],
+  frames:[{at:0,s:{working:'a.out notes.txt .gitignore',staging:'(empty)',repo:'notes.txt (1 commit)'}},{at:1,o:'Untracked files:\n  .gitignore\n',n:'a.out is gone from the list. .gitignore itself is a new file.'},{at:2,n:'notes.txt is now different from the repo copy.'},{at:3,o:'Changes not staged for commit:\n  modified: notes.txt\nUntracked files:\n  .gitignore\n'},{at:4,s:{staging:'notes.txt .gitignore'},n:'git add . stages everything, but NOT the ignored a.out.'},{at:5,s:{staging:'(empty)',repo:'2 commits'}},{at:6,o:'nothing to commit,\nworking tree clean\n'}]},
+ {t:'Check', l:'', q:[
+  ['What command adds everything in your current directory to the staging area?',['git add .','git add','git commit -a','git stage all'],'. means the current directory.'],
+  ['After you add files to the staging area, which command shows the current state of your files?',['git status','git add','git commit','git stage'],'status shows all three areas.'],
+  ['You edit notes.txt after its last commit. What does git status show?',['Changes not staged for commit: modified: notes.txt','Untracked files: notes.txt','Changes to be committed: notes.txt','nothing to commit'],'It is tracked and changed, but not staged.'],
+  ['git status says "nothing to commit, working tree clean". What does that mean?',['No change since the last commit','The repo is empty','All files are ignored','The commit failed'],'Every change is committed.'],
+  ['a.out is in .gitignore. You run git add . What happens to a.out?',['It is not staged','It is staged','It is deleted','git add fails'],'Ignored files are skipped.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 1b. Shell loops and arguments</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '1b. Shell scripts: loops, args (L21)';
+const P = s => '<pre>' + s + '</pre>';
+const STEPS = [
+ {t:'for loop', l:'for takes a list of words. Each pass, the variable gets the next word. done closes the loop.',
+  code:['for i in 1 2 3; do','    echo "i is $i"','done','echo end'],
+  frames:[{at:0,s:{i:'1'},n:'i gets the first word: 1.'},{at:1,o:'i is 1\n',n:'Run the body.'},{at:2,n:'done: go back to the top for the next word.'},{at:0,s:{i:'2'},n:'i gets the next word: 2.'},{at:1,o:'i is 2\n'},{at:0,s:{i:'3'},n:'i gets 3.'},{at:1,o:'i is 3\n'},{at:2,n:'No words left. Leave the loop.'},{at:3,o:'end\n',n:'The line after done runs.'}]},
+ {t:'for f in *', l:'Before the loop starts, the shell replaces * with every name in the current directory. Hidden names are not included.',
+  v:P('$ ls\na.txt  b.txt  notes     <i>← notes is a directory</i>\n\nfor f in <b>*</b>; do\n    ↓ becomes\nfor f in <b>a.txt b.txt notes</b>; do')},
+ {t:'Check', l:'', q:[
+  ['What does this print? for w in a b; do echo -n "$w-"; done',['a-b-','a b','ab-','-a-b'],'One pass for each word. echo -n prints no newline.'],
+  ['for f in * gives which names?',['Files and directories, not hidden ones','Only regular files','Only hidden files','Files in all subdirectories too'],'* matches every non-hidden name. Add [ -f "$f" ] to keep only regular files.']]},
+ {t:'Doing math', l:'The shell stores everything as text. To do math, use $(( )). Old scripts use expr inside backticks.',
+  v:P('i=4\ni=i+1              → i is the text "i+1"  ✗\ni=$((i + 1))       → 5  <b>✓</b>\ni=`expr $i + 1`    → 6  <b>✓</b> old style\nexpr 3 \\* 4        → 12 <i>(\\* stops * becoming file names)</i>')},
+ {t:'while and until', l:'while repeats WHILE the test is true. until repeats UNTIL the test is true. Both close with done.',
+  code:['x=1','until [ $x -gt 3 ]; do','    echo "x = $x"','    x=$((x + 1))','done'],
+  frames:[{at:0,s:{x:'1'}},{at:1,n:'Is 1 > 3? No (false). until keeps going while the test is false.'},{at:2,o:'x = 1\n'},{at:3,s:{x:'2'}},{at:1,n:'Is 2 > 3? No. Keep going.'},{at:2,o:'x = 2\n'},{at:3,s:{x:'3'}},{at:1,n:'Is 3 > 3? No. Keep going.'},{at:2,o:'x = 3\n'},{at:3,s:{x:'4'}},{at:1,n:'Is 4 > 3? Yes (true). Stop.'},{at:4,n:'Loop done. The same loop as a while: while [ $x -le 3 ].'}]},
+ {t:'Check', l:'', q:[
+  ['In the code above, change until to while. What is printed?',['Nothing','x = 1 forever','x = 1, x = 2, x = 3','x = 4'],'Is 1 > 3? No, so the while loop never starts.'],
+  ['i=4. Which line sets i to 5?',['i=$((i + 1))','i=i+1','$i=$i+1','i = `expr $i + 1`'],'i=i+1 stores the text "i+1". The last one has spaces around =.'],
+  ['Why does expr $i \\* $j need the backslash?',['Without it, the shell turns * into file names','expr needs it for every operator','It makes the result an integer','It multiplies by 10'],'The shell expands * before expr runs. \\* passes a plain *.']]},
+ {t:'Script arguments', l:'Words after the script name are arguments. $1 is the first. $# is how many. "$@" is all of them, kept separate.',
+  v:P('$ ./s.sh a "b c" d\n\n$0  → ./s.sh   <i>(not counted)</i>\n$1  → a\n$2  → b c\n$#  → <b>3</b>\n"$@" → "a" "b c" "d"   <i>3 words</i>\n"$*" → "a b c d"       <i>1 string</i>')},
+ {t:'Check', l:'', q:[
+  ['./s.sh x "y z". What is $#?',['2','3','1','0'],'The quotes make "y z" one argument. $0 is not counted.'],
+  ['Which loop visits each argument once, even with spaces?',['for a in "$@"; do','for a in "$*"; do','for a in $#; do','for a in $0; do'],'"$*" joins everything into one string, so that loop runs once.']]},
+ {t:'Capture output: `cmd`', l:'`cmd` or $(cmd) runs cmd. Its output goes in that spot. Use it to store a result in a variable.',
+  v:P('n=`ls | wc -l`        → n=3\nn=$(ls | wc -l)       → same\n\nwc -l notes.txt       → 12 notes.txt\nwc -l <b>&lt;</b> notes.txt     → 12   <i>← number only</i>')},
+ {t:'Quote "$f"', l:'A file name can contain a space. Without quotes, the shell splits it into two words.',
+  v:P('f="my notes.txt"\n\ngrep -q hi $f     → grep -q hi my notes.txt\n                    ✗ two files: my, notes.txt\ngrep -q hi "$f"   → one file  <b>✓</b>')},
+ {t:'Check', l:'', q:[
+  ['Why does the lecture use wc -l < "$f" and not wc -l "$f"?',['With <, wc prints only the number','< counts words','< is faster','wc cannot open files by name'],'With a file name, wc also prints the name. Then -gt cannot compare it.'],
+  ['f is "my notes.txt". What happens with grep -q hi $f?',['grep gets two files: my and notes.txt','grep searches "my notes.txt"','grep searches for the word my','It works the same'],'Without quotes, the shell splits the name on the space.']]},
+ {t:'Run a full script', l:'The folder has a.txt (contains "cat"), b.txt (no "cat") and sub (a directory). You run ./count.sh cat, so $1 = cat.',
+  code:['count=0','for f in *; do','  if [ -f "$f" ] && grep -q "$1" "$f"; then','    count=$((count + 1))','  fi','done','echo $count'],
+  frames:[{at:0,s:{count:'0'}},{at:1,s:{f:'a.txt'},n:'* became: a.txt b.txt sub. f gets a.txt.'},{at:2,n:'-f is true. grep finds cat: true. Both are true, so run the body.'},{at:3,s:{count:'1'}},{at:1,s:{f:'b.txt'}},{at:2,n:'-f is true. grep finds no cat: false. Skip the body.'},{at:1,s:{f:'sub'}},{at:2,n:'-f is false (sub is a directory). && stops, so grep does not run.'},{at:5,n:'No names left.'},{at:6,o:'1\n',n:'One regular file contains cat.'}]},
+ {t:'Check: write it', l:'Exam style. Print how many regular files in the current directory contain the word $1.',
+  v:P('#!/bin/sh\ncount=0\nfor f in *; do\n  if [ -f "$f" ] &amp;&amp; <b>[ A ]</b>; then\n    <b>[ B ]</b>\n  fi\ndone\necho $count'),
+  q:[['What goes in [ A ]?',['grep -q "$1" "$f"','grep "$f" "$1"','[ "$1" = "$f" ]','[ -e "$1" ]'],'grep -q returns 0 when the file has the word. Pattern first, then file.'],
+     ['What goes in [ B ]?',['count=$((count + 1))','count++','$count=$count+1','count = count + 1'],'sh has no ++. No $ on the left. No spaces around =.'],
+     ['Practice Q3 wants files WITHOUT the word. Change [ A ] to what?',['! grep -q "$1" "$f"','grep -v "$1" "$f"','grep -n "$1" "$f"','[ grep -q "$1" "$f" ]'],'! flips the exit code. grep -v prints the lines without the word, which is different.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

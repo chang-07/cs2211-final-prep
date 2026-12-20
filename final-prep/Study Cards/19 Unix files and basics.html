@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 19. Unix files and basics</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '19. Unix files and basics (L1-L3)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const NOTE = s => `<p style="font-size:13px;color:var(--muted-foreground)">${s}</p>`;
+const STEPS = [
+ {t:'Operating systems', l:'Before operating systems, programs ran on "bare metal": each program managed all the hardware itself. An OS manages the hardware so a program can focus on its task.',
+  v:T(['The OS manages','Example'],[['processes','which program runs now'],['memory','who gets which addresses'],['the file system','names → data on disk'],['input and output (I/O)','keyboard, screen, network']]) + NOTE('At its core, an OS is a RESOURCE MANAGER. CPU time sharing: processes take turns for short times. Each one acts as if it has the machine to itself. Each process is slower, but the system is faster in total.')},
+ {t:'Unix and Linux history', l:'Learn the key dates and names. The 1973 rewrite in C is the most important fact.',
+  v:T(['Year','Event'],[['1969','Unix starts at AT&T Bell Labs (Ken Thompson, Dennis Ritchie) on a DEC PDP-7, in assembly'],['1970','rewritten in assembly for the PDP-11'],['1973','rewritten in C: to move Unix to new hardware, you only port the C compiler'],['1991','Linus Torvalds makes Linux at the University of Helsinki (GNU GPL)']]) + NOTE('Unics was a pun on Multics. macOS and iOS come from BSD (Berkeley Unix). ChromeOS and Android are Linux-based.')},
+ {t:'Unix philosophy and parts', l:'Unix is "user helpful", not "user friendly". It protects users from other users, but not always from themselves.',
+  v:P('Utilities   <i>standard tools (ls, cp, …)</i>\n   │\nShell       <i>interface: user ↔ kernel</i>\n   │\nKernel      <i>processes, resources, hardware</i>\n   │\nHardware') + NOTE('Atomic tools: each tool does one task well. You "glue" tools together for complex tasks.')},
+ {t:'From binary to C', l:'A computer knows only high and low charge: 1 and 0. A series of bits makes an instruction.',
+  v:T(['Level','Code'],[['1st','machine code: binary'],['2nd','assembly code'],['3rd','high-level code (C)']]) + T(['Tool','What it does'],[['compiler','turns code from one level into another; C needs one compiler per platform'],['interpreter','runs byte code on each platform (Python, Java)']]) + NOTE('One hex digit = 4 bits: 1011 = B, 0101 = 5. C history: B gave =, ==, += and ++. Then NB, then C. K&amp;R (1978), ANSI C89, then C99, C11, C17, C23.')},
+ {t:'Check', l:'', q:[
+  ['At its core, what is an operating system?',['A resource manager','A compiler','A shell','A text editor'],'It manages processes, memory, the file system and I/O.'],
+  ['Why was rewriting Unix in C (1973) so important?',['To move Unix to new hardware, you only had to port the C compiler','C was faster than assembly','It made Unix free','It added a GUI'],'Assembly is tied to one machine. C is not.'],
+  ['What is the shell?',['The interface between the user and the kernel','The part that manages hardware','A standard utility like ls','The hardware'],'The kernel manages processes, resources and hardware.'],
+  ['What is 1011 in hexadecimal?',['B','11','D','A'],'8 + 2 + 1 = 11 = B.'],
+  ['Who created Linux?',['Linus Torvalds','Ken Thompson','Dennis Ritchie','Richard Stallman'],'In 1991, at the University of Helsinki.']]},
+ {t:'Accounts and GAUL', l:'An account lets users share resources (CPU time) and keeps secured resources separate. It has a public username and a private password.',
+  v:P('ssh ana@compute.gaul.csd.uwo.ca\n<i>accept the host key: type yes</i>\n…\nexit        <i>log out</i>') + NOTE('telnet was the old way, but it has NO encryption. ssh = Secure Shell. Your home directory on GAUL is private: TAs cannot see it. Test your code on GAUL, then submit on OWL.')},
+ {t:'Basic commands', l:'These are the first commands from Lecture 2.',
+  v:T(['Command','Effect'],[['who','list the users that are logged in'],['whoami','print your own username'],['pwd','print working directory (its full path)'],['ls','list the contents (not hidden files)'],['cd dir','change directory; cd alone → home'],['clear','clear the screen'],['history','list the commands you ran'],['man ls','manual page; q quits'],['whatis ls','one-line description'],['Ctrl+C','interrupt the running command']])},
+ {t:'Check', l:'', q:[
+  ['The pwd command will:',['Output the path of your current directory','Return you to your home directory','List all of the files in your current directory','Prevent your working directory from being accessed'],'pwd = print working directory.'],
+  ['Which of the following commands is a navigational command?',['cd','pwd','man','clear'],'ls and cd are the navigational commands.'],
+  ['What does cd with no argument do?',['Goes to your home directory','Goes to /','Stays in the same directory','Gives an error'],'With no argument, cd assumes your home directory.'],
+  ['Why do we use ssh in place of telnet?',['telnet has no encryption','ssh is faster','telnet cannot reach GAUL','ssh needs no password'],'ssh = Secure Shell.'],
+  ['How do you leave a man page?',['Press q','Press Ctrl+Z','Type exit','Press Enter'],'Arrows, space and Enter scroll. q quits.']]},
+ {t:'The file system tree', l:'The top of the file system is the root directory: a single slash, /. Every other file and directory is under it.',
+  v:T(['Directory','Holds'],[['/','root: the top of the tree'],['/bin','essential programs (ls, cp)'],['/etc','system configuration'],['/home','users\' home directories'],['/usr','programs, libraries, headers (/usr/include)'],['/tmp','temporary files'],['/dev','devices (/dev/null)'],['/root','home of the root USER (not the top!)']]) + NOTE('/ is NOT the backslash \\ that Windows uses.')},
+ {t:'Files and inodes', l:'Unix treats all data as a file: a named, persistent array of bytes. There are regular files, directory files and link files.',
+  v:T(['Kind','Holds'],[['regular: text','printable characters (C source, README)'],['regular: binary','bytes 0 to 255 (executables, archives)'],['directory','file names + inode numbers'],['link','a link to existing data']]) + NOTE('An INODE holds the metadata of a file (owner, size, times, where the data is). An inode number is an integer that makes it fast to find the file.')},
+ {t:'Hard links vs soft links', l:'A hard link points to the DATA (the same inode). A soft link points to the NAME of the target.',
+  v:T(['Rule','Hard link','Soft link'],[['make it','ln target name','ln -s target name'],['links to','regular files only','any file, directories too'],['own inode?','no: same inode as target','yes'],['target removed','data stays','link is BROKEN']]) + NOTE('A soft link is also called a symbolic link or symlink: a shortcut. A change to the data through any hard link changes it for all.')},
+ {t:'Run it: links on GAUL', l:'These are real outputs from GAUL (shortened). Watch the inode numbers.',
+  code:['echo data > orig','ln orig hard','ln -s orig soft','ls -li orig hard soft','rm orig','cat hard','cat soft'],
+  frames:[{at:0,s:{orig:'inode 4446'}},{at:1,s:{hard:'inode 4446 (same!)'},n:'A hard link is a second name for the same inode.'},{at:2,s:{soft:'inode 4447 → "orig"'},n:'A soft link is its own file that holds a name.'},{at:3,o:'4446 -rw-rw-r-- 2 hard\n4446 -rw-rw-r-- 2 orig\n4447 lrwxrwxrwx 1 soft -> orig\n',n:'Link count 2: two names share inode 4446. The first letter l marks a soft link.'},{at:4,s:{orig:'(removed)',hard:'inode 4446, count 1'},n:'The data stays: hard still points to it.'},{at:5,o:'data\n'},{at:6,o:'cat: soft: No such file\nor directory\n',n:'soft holds the name orig, which is gone. It is broken.'}]},
+ {t:'Check', l:'', q:[
+  ['Metadata for files is stored in:',['inodes','Soft links','Hard links','Regular files'],'An inode holds the metadata of one file.'],
+  ['The top of the Linux file system is:',['/','/home','/root','/home/<your_username>'],'/root is the home directory of the root user.'],
+  ['You make a hard link, then remove the original file. What happens to the data?',['It stays: the hard link still points to it','It is deleted','The hard link becomes broken','The hard link becomes a soft link'],'Data is gone only when every hard link is gone.'],
+  ['Which kind of link can point to a directory?',['A soft link','A hard link','Both','Neither'],'Hard links work for regular files only.'],
+  ['What does a directory file hold?',['File names and their inode numbers','The data of its files','Only hidden files','The permissions of the user'],'It maps names to inodes.']]},
+ {t:'Pathnames', l:'An absolute path starts at the root, so it always begins with /. A relative path starts at the current working directory.',
+  v:T(['Symbol','Means'],[['.','the current directory'],['..','the parent directory'],['~','your home directory']]) + P('<i>From /home/ana, all four name the same file:</i>\n/home/ana/Documents/CS2211/readme.txt\nDocuments/CS2211/readme.txt\n~/Documents/CS2211/readme.txt\n~/Documents/CS2211/other/../readme.txt\n\n../../../       <i>three levels up</i>\n./myProgram     <i>run myProgram from here</i>')},
+ {t:'Run it: cd and pwd', l:'Follow the working directory. You start in your home directory, /home/ana.',
+  code:['cd Documents/CS2211','pwd','cd ../..','pwd','cd /usr/include','cd ~','cd ..','pwd'],
+  frames:[{at:0,s:{cwd:'/home/ana/Documents/CS2211'},n:'A relative path: it starts from /home/ana.'},{at:1,o:'/home/ana/Documents/CS2211\n'},{at:2,s:{cwd:'/home/ana'},n:'Up two levels.'},{at:3,o:'/home/ana\n'},{at:4,s:{cwd:'/usr/include'},n:'An absolute path: it starts with /.'},{at:5,s:{cwd:'/home/ana'},n:'~ is your home directory.'},{at:6,s:{cwd:'/home'}},{at:7,o:'/home\n'}]},
+ {t:'Check', l:'', q:[
+  ['Which path is absolute?',['/home/ana/notes.txt','notes.txt','./notes.txt','~/notes.txt'],'An absolute path always begins with /.'],
+  ['You are in /home/ana/a/b. Where does cd ../.. take you?',['/home/ana','/home','/home/ana/a','/'],'Each .. is one level up.'],
+  ['From /home/ana, which names the same file as ~/x/y/../z.txt?',['/home/ana/x/z.txt','/home/ana/x/y/z.txt','/home/x/z.txt','/x/z.txt'],'y/.. cancels out.'],
+  ['How do you run the program myProgram that is in the current directory?',['./myProgram','myProgram.exe','../myProgram','~/myProgram'],'. is the current directory.']]},
+ {t:'File operations', l:'With many sources, the destination must be a directory. With one source and a file destination, cp duplicates and mv renames (and OVERWRITES).',
+  v:T(['Command','Effect'],[['touch f','update the timestamp; create f if it does not exist'],['cp src dest','copy (overwrites dest)'],['mv src dest','move or rename (overwrites dest)'],['rm f','remove; NO prompt (rm -i asks)'],['rm -r dir','remove dir and everything in it'],['mkdir d','make a directory'],['rmdir d','remove an EMPTY directory (= rm -d)'],['cp -r d1 d2','copy a directory (-r is required)']])},
+ {t:'Run it: practice exam Q1', l:'The shell expands the wildcard BEFORE cp runs. These are real outputs from GAUL.',
+  code:['ls','cp *.dat','cat b.dat','mv file1.txt file2.txt','ls file*','cat file2.txt'],
+  frames:[{at:0,o:'a.dat  a.txt  b.dat\n',n:'a.dat holds A. b.dat holds B.'},{at:1,s:{'cp gets':'cp a.dat b.dat'},n:'*.dat → a.dat b.dat (in order). cp gets two names: source and destination.'},{at:2,o:'A\n',n:'b.dat now holds a copy of a.dat. a.dat still exists.'},{at:3,s:{'file1.txt':'"one"','file2.txt':'"two"'},n:'Both files exist before mv.'},{at:4,s:{'file1.txt':'(gone)','file2.txt':'"one"'},o:'file2.txt\n',n:'mv renames file1.txt to file2.txt. The old file2.txt is overwritten.'},{at:5,o:'one\n'}]},
+ {t:'Check', l:'', q:[
+  ['The directory holds a.dat, a.txt and b.dat. The command cp *.dat will:',['Copy the contents of a.dat into b.dat so that the two files are identical','Append the contents of a.dat to b.dat','Replace b.dat with a.dat and get rid of a.dat','Fail because cp expects two files'],'The shell turns it into cp a.dat b.dat.'],
+  ['mv file1.txt file2.txt: both files exist. What happens?',['The second file is overwritten by the first file','The first file is overwritten by the second file','Both are copied into file3.txt','The command fails'],'mv renames, and it overwrites with no prompt.'],
+  ['Directory d holds one file. What does rmdir d do?',['It fails: the directory is not empty','It removes d and its file','It asks for confirmation','It removes only the file'],'rmdir and rm -d remove EMPTY directories only.'],
+  ['cp d e, where d is a directory. What happens?',['cp omits d: -r is not specified','It copies d to e','It moves d','It creates an empty e'],'Use cp -r to copy directories.'],
+  ['Does rm ask for confirmation by default?',['No: use rm -i to get a prompt','Yes, always','Only for directories','Only for hidden files'],'rm deletes at once.']]},
+ {t:'File names', l:'The only character you cannot use in a file name is /, because it is the path separator.',
+  v:T(['Rule','Example'],[['case sensitive','File1.txt, file1.txt, FILE1.txt: 3 files'],['avoid special characters','? * [ ] " \' ( ) &amp; : ; !'],['- and ~ not first','-file is read as an option'],['extensions optional','a  a.  .a  a.b  a.b.c are all valid'],['hidden files start with .','.bash_profile; see them with ls -a']]) + NOTE('Unix knows an executable by its PERMISSIONS, not by its extension. Names can be up to about 255 characters.')},
+ {t:'Wildcards and quoting', l:'The SHELL expands a pattern into matching file names, then passes them to the command. This is called globbing.',
+  v:T(['Pattern','Matches'],[['*','any string, empty too'],['?','exactly ONE character'],['[1-3]','one character from the set'],['[!1-3]  [^1-3]','one character NOT in the set']]) + P('file_?.log    <i>file_1.log, file_a.log</i>\n              <i>NOT file.log, file_12.log</i>\nfile_[1-3].txt <i>NOT file_4.txt, file_12.txt</i>\n\nmv *.c *.cpp  <i>✗ → mv f1.c f2.c f3.c *.cpp</i>\nmv: target \'*.cpp\':\n  No such file or directory\n\ntouch my doc.txt    <i>2 files: my, doc.txt</i>\ntouch \'my doc.txt\'  <i>1 file</i>\ntouch my\\ doc.txt   <i>1 file</i>\nrm file?     <i>file?, file1, file2, …</i>\nrm \'file?\'   <i>only file?</i>')},
+ {t:'Check', l:'', q:[
+  ['What happens when you run touch new file.txt?',['It creates two files: new and file.txt','It creates one file called new file.txt','An error, because of the space','An error: touch creates one file at a time'],'The space separates two arguments.'],
+  ['Which command lists all files in a directory, hidden ones too?',['ls -a','ls','ls -l','ls .'],'Hidden files start with a dot. -a shows all.'],
+  ['Why can you not use / in a file name?',['It is the path separator','It is the Windows way','It represents spaces','It is the escape character'],'The escape character is \\.'],
+  ['Which file does file_?.log match?',['file_a.log','file_12.log','file.log','file_a.txt'],'? matches exactly one character.'],
+  ['You have f1.c, f2.c, f3.c. What does mv *.c *.cpp do?',['It fails: the target *.cpp is not a directory','It renames each .c file to .cpp','It copies the files','It deletes the .c files'],'The shell expands *.c first. mv gets 3 sources, so the last name must be a directory.'],
+  ['The directory holds file?, file1 and file2. What does rm \'file?\' remove?',['Only file?','All three files','file1 and file2','Nothing'],'Quotes stop the wildcard.']]},
+ {t:'find, tar and other commands', l:'find searches a directory tree. tar bundles a directory into one archive file (a tarball).',
+  v:P('find ./ -name "README"\nfind /usr/include -name "*.h"\nfind ./ -type f -name "README"  <i>files</i>\nfind ./ -type d -name "README"  <i>dirs</i>\n\ntar -cvf A2.tar A2   <i>c = create</i>\ntar -xvf A2.tar      <i>x = extract</i>\n<i>v = verbose, f = file, z = gzip (.tar.gz)</i>') + T(['Command','Effect'],[['cat f','print the whole file'],['more f, less f','one page at a time; q quits'],['head f, tail f','first / last 10 lines'],['stat f, file f','metadata, file type'],['alias ll=\'ls -l\'','shorthand; lost when you log out']])},
+ {t:'Check', l:'', q:[
+  ['Which command bundles the directory Assignment2 into Assignment2.tar?',['tar -cvf Assignment2.tar Assignment2','tar -xvf Assignment2.tar Assignment2','tar -cvf Assignment2 Assignment2.tar','tar -zxf Assignment2'],'c = create. f is followed by the archive name.'],
+  ['Which option makes find match directories only?',['-type d','-type f','-name d','-dir'],'f = regular files, d = directories.'],
+  ['What does head notes.txt print?',['The first 10 lines','The last 10 lines','The first line','The file name'],'tail prints the last 10.'],
+  ['You make an alias, log out, and log in again. What happens to the alias?',['It is gone','It is still there','It becomes a script','It is saved in ~/.alias'],'Aliases last only for the session.'],
+  ['What does the z option of tar do?',['Compresses or decompresses with gzip','Extracts','Lists the files','Makes it verbose'],'The convention is the .tar.gz extension.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

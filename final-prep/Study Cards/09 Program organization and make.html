@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 9. Program organization and make</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '9. Program organization and make (L13)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const STEPS = [
+ {t:'Scope', l:'Scope is where a name is visible. A declaration in a block HIDES an outer one with the same name, until the block ends.',
+  v:P('int x = 1;          <i>file scope (global)</i>\n\nvoid f(void) {\n    int x = 2;      <i>hides the global x</i>\n    {\n        int x = 3;  <i>hides x = 2</i>\n    }               <i>x = 3 ends here</i>\n}')},
+ {t:'Run it: hiding', l:'Each printf sees the closest x that is in scope at that line.',
+  code:['int x = 1;','void f(void) {','  int x = 2;','  {','    int x = 3;','    printf("%d ", x);','  }','  printf("%d ", x);','}','int main(void) {','  f();','  printf("%d\\n", x);','}'],
+  frames:[{at:0,s:{'x (global)':'1'}},{at:10,n:'main calls f.'},{at:2,s:{'x (in f)':'2'},n:'A new x. The global x is now hidden in f.'},{at:4,s:{'x (inner block)':'3'}},{at:5,o:'3 ',n:'The closest x is the inner one.'},{at:6,s:{'x (inner block)':'(gone)'},n:'The block ends, so the inner x is gone.'},{at:7,o:'2 ',n:'Now the closest x is the one in f.'},{at:11,o:'1\n',n:'main sees only the global x. It was never changed.'}]},
+ {t:'Global (external) variables', l:'A global variable is declared outside all functions. It has FILE scope: every function after it can use it.',
+  v:T(['Pros','Cons'],[['convenient: no need to pass arguments','a change can break other functions'],['','less flexible'],['','hard to debug: which function changed it?']]) + P('<i>Rules of thumb:</i>\n- give it a meaningful name\n- use it for ONE purpose\n- in general, avoid globals')},
+ {t:'Run it: external_bug.c', l:'This should print 3 rows of ***. Both functions use the SAME global i. Watch i.',
+  code:['int i;','void print_one_row(void) {','  for (i = 1; i <= 3; i++)','    printf("*");','}','void print_all_rows(void) {','  for (i = 1; i <= 3; i++) {','    print_one_row();','    printf("\\n");','  }','}'],
+  frames:[{at:0,s:{'i (global)':'0'},n:'Globals start at 0.'},{at:6,s:{'i (global)':'1'},n:'Outer loop: i = 1, and 1 <= 3. Enter the loop.'},{at:7,n:'Call print_one_row.'},{at:3,s:{'i (global)':'1, 2, 3'},o:'***',n:'The inner loop uses the same i: 1, 2, 3.'},{at:2,s:{'i (global)':'4'},n:'Inner loop ends with i = 4.'},{at:8,o:'\n'},{at:6,s:{'i (global)':'5'},n:'Outer loop does i++: 4 → 5. 5 <= 3 is false.'},{at:10,n:'Only ONE row printed. Fix: declare int i inside each function.'}]},
+ {t:'Check', l:'', q:[
+  ['Global x = 1. In f: int x = 5; x++; Then main prints x. What prints?',['1','6','5','2'],'f changed its own local x. The global x was hidden in f.'],
+  ['external_bug.c prints only one row of stars. Why?',['Both loops share the global i, so the inner loop ends the outer loop','printf needs \\n','The loop must start at 0','i is never set'],'After one row, i is past the limit of the outer loop too.'],
+  ['What is the scope of a variable declared outside all functions?',['File scope: from its declaration to the end of the file','Only main','Block scope','Only the next function'],'Global = file scope.'],
+  ['What does a declaration in an inner block do to an outer x?',['Hides it until the block ends','Deletes it','Changes its value','Causes a compile error'],'The outer x comes back after the block.']]},
+ {t:'Pure functions', l:'A pure function has NO effect except its return value. Its result depends ONLY on its parameters.',
+  v:T(['Not pure if it…','Example'],[['reads state other than its arguments','uses a global variable'],['changes a global object','count++ on a global'],['keeps state between calls','a static local counter'],['does I/O','printf, scanf']]) + P('int square(int n) { return n * n; } <b>✓</b> pure') + T(['Pros','Cons'],[['good for small tasks','less useful for complex work'],['easy to optimize','cannot do I/O']])},
+ {t:'Check', l:'', q:[
+  ['Which function is pure?',['int add(int a, int b) { return a + b; }','int next(void) { static int n; return ++n; }','int get(void) { return g; }  (g is global)','void show(int a) { printf("%d", a); }'],'add uses only its parameters and only returns a value.'],
+  ['int f(int a) { total += a; return total; } (total is global). Pure?',['No: it changes a global','Yes: it returns a value','Yes: it has a parameter','No: it has a return'],'Changing a global is a side effect.'],
+  ['Which is a CON of pure functions?',['They cannot do I/O','They are hard to optimize','They are hard to test','They need globals'],'No printf or scanf in a pure function.']]},
+ {t:'Interfaces: four questions', l:'Good interface documentation answers four questions. Each answer has its own place.',
+  v:T(['Question','Answered by'],[['What?','the interface (prototype): what is done'],['What for?','interface comments: the purpose'],['How?','the function code: how it is organized'],['In which manner?','code comments: how it is implemented']]) + P('/**\n ** @brief Is @p year a leap year?\n ** @param year the year to check\n ** @return true if it is a leap year\n **/\nbool leapyear(unsigned year);') + '<p style="font-size:13px;color:var(--muted-foreground)">This is Doxygen style. Doxygen makes web pages and PDFs from these comments.</p>'},
+ {t:'Header files (.h)', l:'Put the interface in a .h file and the implementation in a .c file. A .c file plus its headers is a translation unit.',
+  v:P('<i>// leap_year.h</i>\n#ifndef LEAP_YEAR_H   <i>guard: include</i>\n#define LEAP_YEAR_H   <i>contents once</i>\n#include &lt;stdbool.h&gt;\nbool leapyear(unsigned year);\n#endif\n\n<i>// main.c</i>\n#include &lt;stdio.h&gt;     <i>system path</i>\n#include "leap_year.h" <i>local dir first</i>') + T(['A header holds','Not'],[['#include, #define constants','main'],['prototypes, types (typedef, struct)','function bodies'],['include guards','']])},
+ {t:'Order in a C program', l:'Declare everything before you use it: types, variables, and functions. A directive works from its own line down.',
+  v:T(['Usual order','Where'],[['#include','.h or .c'],['#define','.h or .c'],['type definitions','.h'],['extern variable declarations','extern in .h, definition in ONE .c'],['function prototypes','.h'],['main','.c'],['other function definitions','.c']])},
+ {t:'Check', l:'', q:[
+  ['During preprocessing, what happens to #include "leap_year.h" in main.c?',['The contents of leap_year.h are copied in its place','leap_year.c is compiled with main.c','leap_year.o is linked with main.o','GCC checks that leapyear is defined'],'#include is text copy. Linking happens much later.'],
+  ['Why does a header use #ifndef / #define / #endif?',['So its contents are included only once per translation unit','To make it faster','To hide it from main','To define main'],'These are include guards.'],
+  ['#include "util.h" vs #include <util.h>: what does "" change?',['The compiler looks in the local directory first','Nothing','It includes the .c file','It skips the include guard'],'<> searches the system (standard library) path.'],
+  ['Which does NOT belong in a header file?',['The body of a function','A prototype','An include guard','A #define constant'],'Bodies go in the .c file.'],
+  ['Which is a directive in C?',['#include','main()','printf','EXIT_SUCCESS'],'Directives start with # and go to the preprocessor.']]},
+ {t:'gcc: four stages', l:'gcc runs four stages. Each stage needs the output of the one before. An option can stop gcc after a stage.',
+  v:T(['Stop with','Stage (tool)','Makes'],[['gcc -E hello.c<br>-o hello.i','1. Preprocess (cpp): obeys # lines','hello.i'],['gcc -S hello.c','2. Compile (cc1): C to assembly','hello.s'],['gcc -c hello.c','3. Assemble (as): to machine code','hello.o'],['gcc hello.c<br>-o hello','4. Link (ld): .o + libc','hello']])},
+ {t:'Useful gcc options', l:'Learn these options. -o names the output file. The default executable name is a.out.',
+  v:T(['Option','Does'],[['-o name','name the output file'],['-save-temps','keep hello.i, hello.s, hello.o'],['-Wall','turn on many common warnings'],['-Wextra','even more warnings'],['-Werror','treat warnings as errors'],['-g','add debug symbols (for gdb)'],['-std=c23','use the C23 standard'],['-D NAME / -U NAME','define / undefine a macro']])},
+ {t:'Check', l:'', q:[
+  ['Which stops after compiling, and gives assembly code?',['gcc -S hello.c','gcc -E hello.c','gcc -c hello.c','gcc -g hello.c'],'-S → .s (assembly). -c → .o. -E → preprocessed source.'],
+  ['gcc my-program.c -o program. What is the output file?',['program','my-program','a.out','program.c'],'-o names the output.'],
+  ['Which stage joins .o files with the C library?',['Linking','Assembling','Compiling','Preprocessing'],'The linker (ld) makes the executable.'],
+  ['Which option makes gcc fail on any warning?',['-Werror','-Wall','-Wextra','-g'],'-Wall and -Wextra only turn warnings on.'],
+  ['gcc -c main.c. What file do you get?',['main.o','main.s','main','a.out'],'-c stops after assembling: an object file.']]},
+ {t:'Separate compilation', l:'Compile each .c file to a .o file, then link. If one file changes, recompile only that file, then link again.',
+  v:P('gcc -c leap_year.c\ngcc -c main.c\ngcc -o leap_year leap_year.o main.o\n\n<i>/* edit leap_year.c */</i>\ngcc -c leap_year.c        <i>main.o is OK</i>\ngcc -o leap_year leap_year.o main.o\n\n$ gcc -MM main.c\nmain.o: main.c leap_year.h <i>dependencies</i>')},
+ {t:'Makefile rules', l:'make reads makefile or Makefile. Each rule: target, colon, the files it depends on. The recipe lines MUST start with a TAB.',
+  v:P('leap_year: main.o leap_year.o\n⇥gcc -o leap_year main.o leap_year.o\n\nmain.o: main.c leap_year.h\n⇥gcc -c main.c\n\nleap_year.o: leap_year.c leap_year.h\n⇥gcc -c leap_year.c\n\n.PHONY: clean\nclean:\n⇥@echo "Cleaning files"\n⇥rm -f *.o leap_year') + '<p style="font-size:13px;color:var(--muted-foreground)">⇥ = one TAB character. @ = do not print the command. clean is a phony target: not a real file.</p>'},
+ {t:'Run it: make', l:'make with no target runs the FIRST rule. A rule runs only if a dependency is newer than its target, or the target does not exist.',
+  code:['$ make','$ make','$ (edit main.c)','$ make','$ (edit leap_year.h)','$ make','$ make clean'],
+  frames:[{at:0,s:{'main.o':'new','leap_year.o':'new',leap_year:'new'},o:'gcc -c main.c\ngcc -c leap_year.c\ngcc -o leap_year main.o leap_year.o\n',n:'No files yet. The first rule needs main.o and leap_year.o, so make builds them first.'},{at:1,o:"make: 'leap_year' is up to date.\n",n:'Nothing changed, so nothing runs.'},{at:2,s:{'main.o':'OLD (main.c is newer)'}},{at:3,s:{'main.o':'new',leap_year:'new'},o:'gcc -c main.c\ngcc -o leap_year main.o leap_year.o\n',n:'Only main.o and the link. leap_year.o is still up to date.'},{at:4,s:{'main.o':'OLD','leap_year.o':'OLD'},n:'BOTH .o rules list leap_year.h.'},{at:5,s:{'main.o':'new','leap_year.o':'new',leap_year:'new'},o:'gcc -c main.c\ngcc -c leap_year.c\ngcc -o leap_year main.o leap_year.o\n',n:'Everything is rebuilt, because both .o files depend on the header.'},{at:6,s:{'main.o':'(deleted)','leap_year.o':'(deleted)',leap_year:'(deleted)'},o:'Cleaning files\nrm -f *.o leap_year\n',n:'@ hides the echo command itself. The rm command is printed, then run.'}]},
+ {t:'Check', l:'', q:[
+  ['You type make with no target. What does make start with?',['The first rule in the Makefile','clean','The last rule','Every rule, in order'],'Apart from that, the order of rules does not matter.'],
+  ['Only leap_year.c changed. Which commands does make run?',['gcc -c leap_year.c, then the link','All three commands','Only the link','Nothing'],'main.o does not depend on leap_year.c.'],
+  ['make says "missing separator". What is the most likely cause?',['A recipe line starts with spaces, not a TAB','A missing .PHONY','A missing semicolon','No main function'],'Recipe lines must start with a TAB.'],
+  ['What does .PHONY: clean mean?',['clean is not a real file, so always run its rule','clean runs first','clean is hidden','clean deletes the Makefile'],'A phony target names an action, not a file.'],
+  ['Which command shows that main.o depends on main.c and leap_year.h?',['gcc -MM main.c','gcc -c main.c','make -MM','gcc -E main.c'],'-MM prints the dependency line for make.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

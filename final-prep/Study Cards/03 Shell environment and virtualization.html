@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 3. Shell environment</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '3. Shell environment, VMs (L19)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const STACK = (title, rows) => `<div style="text-align:center;font-size:13px"><div style="margin-bottom:6px;color:var(--muted-foreground)">${title}</div>` + rows.map(([r,hot]) => `<div style="border:1px solid ${hot ? 'var(--primary)' : 'var(--border)'};${hot ? 'border-width:2px;' : ''}border-radius:6px;padding:6px 14px;margin:4px 0">${r}</div>`).join('') + '</div>';
+const STEPS = [
+ {t:'The layers of Unix', l:'The kernel runs the hardware. The shell sits between you and the kernel. You use it to start utilities like ls.',
+  v:STACK('Unix OS',[['Utilities (ls, cat, grep)'],['Shell (bash)',1],['Kernel'],['Hardware']])},
+ {t:'Which shell am I in?', l:'GAUL uses bash (Bourne Again shell) by default. macOS uses zsh. $SHELL is your LOGIN shell, not always the current one.',
+  v:P('$ echo $SHELL\n/bin/bash          <i>← login shell</i>\n$ <b>sh</b>               <i>← start a shell inside bash</i>\n$ echo $SHELL\n/bin/bash          <i>← still the login shell!</i>\n$ ps -p $$ -o comm=\nsh                 <i>← the CURRENT shell</i>\n$ <b>exit</b>             <i>← leave sh, back to bash</i>')},
+ {t:'Check', l:'', q:[
+  ['You log in to GAUL, then type zsh. What does echo $SHELL print?',['/bin/bash','/bin/zsh','zsh','Nothing'],'$SHELL is the login shell. It does not change when you start another shell.'],
+  ['Which command always shows the CURRENT shell?',['ps -p $$ -o comm=','echo $SHELL','echo $HOME','which bash'],'$$ is the process ID of the current shell. ps shows its name.'],
+  ['What does bash stand for?',['Bourne Again shell','Basic shell','Binary shell','Bell shell'],'It was written in 1989 for the GNU Project. It combines features of sh, csh and ksh.']]},
+ {t:'Two kinds of variables', l:'A plain variable is for this shell only. An exported (environment) variable is also given to every program you start.',
+  v:T(['How to set','Who can see it'],[['color=red','only this shell (lowercase by convention)'],['export SIZE=big','this shell AND programs it runs (UPPERCASE)']]) + P('env      <i>← list the environment variables</i>\nexport   <i>← same, with no arguments</i>')},
+ {t:'Run it: export', l:'Running bash starts a NEW child shell. Watch which variables reach it.',
+  code:['color=red','export SIZE=big','bash','echo "[$color]"','echo "[$SIZE]"','exit','echo "[$color]"'],
+  frames:[{at:0,s:{color:'red (not exported)'}},{at:1,s:{SIZE:'big (exported)'}},{at:2,s:{'now in':'child bash'},n:'A child shell starts. Only exported variables are copied in.'},{at:3,o:'[]\n',n:'color was not exported. The child has no color, so it prints empty brackets.'},{at:4,o:'[big]\n',n:'SIZE was exported, so the child has it.'},{at:5,s:{'now in':'parent shell'},n:'exit ends the child. You are back in the first shell.'},{at:6,o:'[red]\n',n:'The parent still has color.'}]},
+ {t:'Check', l:'', q:[
+  ['x=5, then you run a script. The script prints $x. What appears?',['An empty line','5','An error','$x'],'x was not exported, so the script (a new process) does not have it.'],
+  ['Which line makes a variable visible to programs you run?',['export DEBUG=1','DEBUG=1','$DEBUG=1','set DEBUG 1'],'export puts it in the environment.'],
+  ['Which command lists the environment variables?',['env','ls','history','which'],'env (or export with no arguments) lists them.']]},
+ {t:'Important environment variables', l:'Login sets these from /etc/profile and ~/.bash_profile. Put your own settings in ~/.bashrc.',
+  v:T(['Variable','Holds'],[['$HOME','your home directory'],['$PWD','current directory (cd updates it)'],['$SHELL','your login shell'],['$PATH','where to look for commands'],['$TERM','the kind of terminal'],['$HOSTNAME','the name of this machine'],['$HISTSIZE','how many history entries']])},
+ {t:'Check', l:'', q:[
+  ['You type cd /tmp. Which variable changes to /tmp?',['$PWD','$HOME','$PATH','$SHELL'],'$PWD is the current working directory.'],
+  ['Where do you put your own settings so every new bash shell gets them?',['~/.bashrc','/bin/bash','$PATH','~/.history'],'bash reads ~/.bashrc when it starts. Be careful when you edit it.'],
+  ['What does echo $HOME print on GAUL?',['Your home directory path','The machine name','/','The current directory'],'For example /home/username.']]},
+ {t:'$PATH: where commands live', l:'$PATH is a list of directories, separated by colons. bash searches them left to right. It runs the FIRST match.',
+  v:P('$ echo $PATH\n/home/u/bin<b>:</b>/usr/local/bin<b>:</b>/usr/bin\n   ① first     ② second       ③ third')},
+ {t:'Run it: find ls', l:'You type ls. Watch bash search $PATH. Only /usr/bin has ls in it.',
+  code:['PATH=/home/u/bin:/usr/local/bin:/usr/bin','$ ls','  look in /home/u/bin','  look in /usr/local/bin','  look in /usr/bin','$ which ls','$ whereis ls'],
+  frames:[{at:0,s:{PATH:'3 dirs'}},{at:1,n:'ls has no / in it, so bash searches $PATH.'},{at:2,n:'No ls here. Try the next directory.'},{at:3,n:'No ls here either.'},{at:4,o:'(ls runs)\n',n:'Found /usr/bin/ls. Run it and stop searching.'},{at:5,o:'/usr/bin/ls\n',n:'which shows the one that runs: the first match in $PATH.'},{at:6,o:'ls: /usr/bin/ls /usr/share/man/man1/ls.1.gz\n',n:'whereis shows ALL copies, and the man pages.'}]},
+ {t:'Check', l:'', q:[
+  ['PATH=/a:/b. Both /a and /b have a program named go. You type go. Which one runs?',['/a/go','/b/go','Both','Neither: it is an error'],'bash searches left to right and runs the first match.'],
+  ['Which command shows the copy of gcc that will run?',['which gcc','whereis gcc','echo $gcc','ls gcc'],'whereis lists every copy. which shows the first one in $PATH.'],
+  ['What separates the directories in $PATH?',[':',';',',','/'],'A colon. / is part of each directory name.']]},
+ {t:'Command history', l:'history lists your past commands with numbers. The up and down arrows move through them. ! runs one again.',
+  v:P('$ history\n  1  ls -l\n  2  cd lab08\n  3  gcc name.c\n  4  ./a.out') + T(['Type','Runs'],[['!!','the last command: ./a.out'],['!g','last one that starts with g: gcc name.c'],['!2','number 2: cd lab08']])},
+ {t:'Check', l:'', q:[
+  ['Same history. What does !c run?',['cd lab08','gcc name.c','./a.out','ls -l'],'The last command that starts with c is cd lab08.'],
+  ['What does !! do?',['Runs the previous command again','Clears the history','Runs every command again','Prints the history'],'!! repeats the last command.'],
+  ['Which variables set the size of the history?',['$HISTSIZE and $HISTFILESIZE','$PATH and $HOME','$TERM','$PWD'],'They limit the number of entries.']]},
+ {t:'Python venv = a $PATH trick', l:'source .venv/bin/activate puts .venv/bin FIRST in $PATH. So python now finds the project copy first.',
+  v:P('$ python3 -m venv .venv\n$ source .venv/bin/activate\n$ echo $PATH\n<b>/proj/.venv/bin</b>:/usr/bin\n$ which python\n/proj/.venv/bin/python')},
+ {t:'VMs and containers', l:'A VM imitates whole hardware, so it runs its own kernel. A container only isolates processes. It shares the host kernel.',
+  v:STACK('Virtual machine',[['App'],['Guest OS + own kernel',1],['Hypervisor (GAUL: KVM)'],['Host hardware']]) + STACK('Container',[['App + its libraries'],['Docker'],['Host OS kernel (shared)',1],['Host hardware']])},
+ {t:'Why virtualize?', l:'Two reasons: everyone gets the same setup, and you can break things without hurting the real machine.',
+  v:T(['Word','Meaning'],[['Reproducibility','everyone uses the same environment'],['Isolation','mistakes stay inside the VM or container']]) + P('Container: lighter than a VM, but its\nchanges are LOST when it is removed\nunless you save them somewhere else.')},
+ {t:'Check', l:'', q:[
+  ['What is the main difference between a VM and a container?',['A VM has its own kernel; a container shares the host kernel','A container has its own kernel; a VM shares it','Only VMs isolate programs','Containers need more memory'],'The hypervisor imitates hardware, so the guest OS brings its own kernel.'],
+  ['What is GAUL?',['A virtual machine (KVM hypervisor)','A Docker container','A physical PC','A Python venv'],'systemd-detect-virt on GAUL prints kvm.'],
+  ['You remove a Docker container. What happens to files you made inside it?',['They are lost, unless you saved them elsewhere','They move to your home directory','They stay in the container forever','They go to the VM'],'Containers do not keep their state when removed.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

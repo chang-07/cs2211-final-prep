@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - Mock exam</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+.rub label { display:flex; gap:8px; align-items:flex-start; font-size:14px; line-height:1.4; padding:6px 0; border-bottom:1px solid var(--border); } .rub input { margin-top:3px; }
+  .dots i.ok { background:var(--success); } .dots i.bad { background:var(--destructive); }
+  .vis { flex-direction:column; align-items:stretch; } .vis > pre { align-self:center; }
+  .src { font-size:12px; color:var(--muted-foreground); }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+const P = s => '<pre>' + s + '</pre>';
+// Part A: [topic, source, question, code, [right, ...wrong], why]
+const A = [
+ ['Unix files','Final practice Q1','The current directory holds the regular files a.dat, a.txt and b.dat. The command cp *.dat will:','',['Copy the contents of a.dat into b.dat so that the two files are identical','Append the contents of a.dat to b.dat','Replace the contents of b.dat with a.dat and get rid of a.dat','Fail, because cp expects a source and a destination'],'The shell expands *.dat first, so cp gets a.dat b.dat.'],
+ ['Types','Final practice Q2','What is the output of the snippet?','int n = 0;\nunsigned char ch;\nfor (ch = 0; ch &lt; 256; ch++) n++;\nprintf("%d", n);',['Nothing: the loop is infinite','0','256','An unsigned char overflow error message'],'ch holds 0 to 255 only, so ch < 256 is always true.'],
+ ['Pointers','Final practice Q3','What are x and y after the last line?','int x = 4, y = 6, *p;\np = &amp;x;\n(*p) = y;\np = &amp;y;\n(*p) = x;',['x = 6, y = 6','x = 4, y = 4','x = 4, y = 6','x = 6, y = 4'],'*p = y sets x to 6. Then *p = x sets y to x, which is now 6.'],
+ ['Regex','Final practice Q4','Which line does the regular expression ^[A-Z][a-z]*[0-9]$ match?','',['Room5','room5','Room55','ROOM5'],'One capital, then zero or more lowercase letters, then exactly ONE digit at the end.'],
+ ['Flow control','Midterm practice Q1','What is the output of the snippet?','int x = 0;\nwhile (x &lt; 5)\n  printf("%d ", x);\n  x++;',['An infinite loop','0 1 2 3 4','%d %d %d %d %d','0 to 4, one per line'],'With no braces, only printf is in the loop. x++ never runs, so x stays 0.'],
+ ['Operators','Midterm practice Q2','What is the output of the snippet?','int a = 3, b = 8, c = 2;\nprintf("%d", a * c > b - a &amp;&amp; b % a);',['1','0','2','6'],'6 > 5 gives 1. b % a is 2, which is true. 1 && true gives 1.'],
+ ['Wildcards','Midterm practice Q3','The directory holds only a.txt, ab.txt, abc.txt and abcd.txt. What does ls ??*.txt list?','',['ab.txt, abc.txt, abcd.txt','ab.txt only','All four files','Nothing: it gives an error'],'?? needs at least 2 characters before .txt. * can be empty.'],
+ ['Arrays','Midterm practice Q4','How many elements does a have?','int a[] = {[2] = 5, 7, [6] = 1};',['7','3','4','A compile error: the length is missing'],'7 goes to index 3. The largest index is 6, so the length is 7.'],
+ ['Links','Midterm practice Q5','Which of these is true afterwards?','echo "hi" > a.txt\nln a.txt b.txt\nln -s a.txt c.txt\nrm a.txt',['b.txt still contains hi, but c.txt is a broken link','b.txt and c.txt both still contain hi','c.txt still contains hi, but b.txt is a broken link','Neither file contains hi'],'The hard link keeps the data. The soft link points to the name a.txt, which is gone.'],
+ ['Permissions','iClicker','What permissions does chmod 742 give the GROUP?','',['r','w','x','rwx'],'7 = owner rwx, 4 = group r, 2 = others w.'],
+ ['umask','iClicker','umask 0002 and default 666. What are the permissions of a new file?','',['-rw-rw-r--','-rw-r--r--','-rwx-r--r--','-rwx-rw-rw-'],'666 & ~002 = 664 = rw-rw-r--.'],
+ ['Pointers','iClicker','What type is b?','int* a, b;',['int','int*','int**','A compile error'],'The * belongs to a only. Write int *a, b; to make this clear.'],
+ ['Pointers','iClicker','What is the output of the snippet?','int a = 1, b = 2;\nint* p = &amp;a;\nint* q = &amp;b;\n*q = *p;\n*p = 3;\nprintf("%d %d\\n", a, b);',['3 1','3 3','1 2','3 2'],'*q = *p copies the VALUE 1 into b. Then *p = 3 changes only a.'],
+ ['Git','iClicker','Where does the git add command put the snapshot of your file?','',['The staging area','The working directory','The repository','The remote hosting service'],'git add stages. git commit stores in the repository.'],
+ ['Program organization','iClicker','During preprocessing, what happens to the line #include "leap_year.h" in main.c?','',['The contents of leap_year.h are copied into main.c in its place','leap_year.c is compiled along with main.c','leap_year.o is linked with main.o','GCC checks that leapyear has been defined'],'The preprocessor does a text copy. Linking comes much later.'],
+ ['make','iClicker','You type make with no target. What does make start with?','',['The first rule in the Makefile','clean','The last rule in the Makefile','Every rule, in order'],'The first rule is the default goal.'],
+ ['gdb','iClicker','gdb stops at a line that calls leapyear(years[i]). Which command takes you INSIDE leapyear?','',['step','next','continue','finish'],'next runs the whole call. step goes into it.'],
+ ['Functions','iClicker','Which prototypes correctly declare this function?','bool leapyear(unsigned year) { … }',['bool leapyear(unsigned); and bool leapyear(unsigned year);','Only bool leapyear(unsigned year);','bool leapyear(year);','leapyear(year);'],'Parameter names are optional in a prototype. The types are required.'],
+ ['Structs','iClicker','Which line gives a compile error?','struct course course1 =\n  {2211, "Systems Programming", 120},\n  course2;',['if (course1 == course2)','course2 = course1;','course2.number = course1.number;','course2.enrolment++;'],'Structs cannot be compared with ==.'],
+ ['Operators','iClicker','If x is a size_t with value 0, what is x - 1?','',['SIZE_MAX','-1','0','It is undefined for size_t'],'Unsigned arithmetic wraps around.'],
+ ['Redirection','Decks 12 and 1a','Which command sends BOTH the output and the errors of ls to out.txt?','',['ls > out.txt 2>&1','ls 2>&1 > out.txt','ls 2> out.txt','ls | out.txt'],'Redirections run left to right. In ls 2>&1 > out.txt, stderr copies the OLD stdout: the terminal.'],
+ ['Shell scripting','Deck 1a','You run ./s.sh a "b c" d. What is $# inside the script?','',['3','4','2','0'],'The quotes keep b c as one argument.'],
+ ['Processes','Deck 8','A program runs in the foreground. You press Ctrl+Z, then type bg. What happens?','',['It stops, then it continues to run in the background','It is killed','It moves to the foreground','Nothing: bg needs a PID'],'Ctrl+Z stops the job. bg continues it in the background.'],
+ ['Dynamic memory','Deck 4','What is wrong with this code?','int *p = malloc(10 * sizeof(int));\n…\nfree(p);\np[0] = 5;',['p is a dangling pointer: using it after free is undefined behaviour','Nothing is wrong','malloc needs a cast in C','free(p) sets p to NULL, so p[0] always crashes'],'free does not change p. The memory is no longer yours.'],
+ ['Strings','Deck 5','What does this print?','char s[] = "hi";\nprintf("%zu %zu", sizeof s, strlen(s));',['3 2','2 2','3 3','8 2'],'sizeof counts the \\0 at the end. strlen does not.'],
+];
+// Part B: [topic, source, question, code, model, rubric]
+const B = [
+ ['Linux commands','Midterm practice B1','You are logged into GAUL, in your home directory. Write the commands. Show the output of steps 4 and 6.','1. Make a directory practice with a\n   subdirectory backup.\n2. Go to practice. Make notes.txt that\n   holds: Midterm practice.\n3. Make a HARD link to notes.txt called\n   notes_link.txt inside backup.\n4. Print notes_link.txt.   (show output)\n5. Go home. Make a tarball practice.tar\n   of the practice directory.\n6. List practice.tar without\n   extracting it.          (show output)',
+  'mkdir practice\nmkdir practice/backup\ncd practice\necho "Midterm practice." > notes.txt\nln notes.txt backup/notes_link.txt\ncat backup/notes_link.txt\n<i>Midterm practice.</i>\ncd\ntar -cvf practice.tar practice\ntar -tf practice.tar\n<i>practice/\npractice/notes.txt\npractice/backup/\npractice/backup/notes_link.txt</i>',
+  ['mkdir for practice and practice/backup (or mkdir -p practice/backup)','cd practice, then echo "Midterm practice." > notes.txt','ln notes.txt backup/notes_link.txt (a hard link: NO -s)','cat backup/notes_link.txt, with the output Midterm practice.','cd, tar -cvf practice.tar practice, and tar -tf practice.tar with its 4-line output']],
+ ['Shell scripting','Shell script practice #4','Write a Bourne shell (sh) script that prints how many regular files in the current working directory contain the word given as the first argument.','',
+  '#!/bin/sh\ncount=0\nfor f in *\ndo\n    if test -f "$f"\n    then\n        if grep -q "$1" "$f"\n        then\n            count=`expr $count + 1`\n        fi\n    fi\ndone\necho "$count files contain $1"',
+  ['#!/bin/sh, and a counter that starts at 0','for f in * to loop over the directory','test -f "$f" to keep regular files only, with "$f" in quotes','grep -q "$1" "$f" as the if condition','count=`expr $count + 1` (or $((count + 1))), then echo the count after the loop']],
+ ['C program','Midterm practice B2','Write a full C program, with the preprocessor directives. It asks for 6 integers and stores them in an array values. A macro LEN gives the length. While it reads, it counts the negative values. Then it prints the array in reverse, then the count. Do everything in main.','Please enter 6 integers:\n4 -2 7 0 -9 3\nReversed:\n3 -9 0 7 -2 4\nNegative values: 2',
+  '#include &lt;stdio.h&gt;\n#include &lt;stdlib.h&gt;\n#define LEN 6\n\nint main(void) {\n  int values[LEN];\n  int negatives = 0;\n  printf("Please enter %d integers:\\n", LEN);\n  for (int i = 0; i &lt; LEN; i++) {\n    scanf("%d", &amp;values[i]);\n    if (values[i] &lt; 0) {\n      negatives++;\n    }\n  }\n  printf("Reversed:\\n");\n  for (int i = LEN - 1; i &gt;= 0; i--) {\n    printf("%d ", values[i]);\n  }\n  printf("\\nNegative values: %d\\n",\n         negatives);\n  return EXIT_SUCCESS;\n}',
+  ['#include &lt;stdio.h&gt; and #define LEN 6 (no = and no ;)','int values[LEN]; and the prompt is printed','A loop of LEN passes with scanf("%d", &amp;values[i]) (the &amp; is required)','The negatives are counted in the SAME loop','A reverse loop from LEN - 1 down to 0, then the count is printed']],
+ ['Strings and pointers','Final practice Part B','Write first_digit_position and first_digit. See the rules below. string.h (strlen) and ctype.h (isdigit) are included.','int first_digit_position(const char* str);\n<i>→ index of the first digit;\n  -1 if str is nullptr or has no digit</i>\n\nconst char* first_digit(const char* str1,\n                        const char* str2);\n<i>→ nullptr if either is nullptr,\n  or neither has a digit\n→ only one has a digit: that string\n→ both: the one whose first digit\n  comes earlier\n→ same position: the smaller digit;\n  nullptr if the digits are equal</i>',
+  'int first_digit_position(const char* str) {\n  if (str == nullptr) return -1;\n  for (size_t i = 0; i &lt; strlen(str); i++)\n    if (isdigit((unsigned char)str[i]))\n      return i;\n  return -1;\n}\n\nconst char* first_digit(const char* str1,\n                        const char* str2) {\n  if (str1 == nullptr || str2 == nullptr)\n    return nullptr;\n  int pos1 = first_digit_position(str1);\n  int pos2 = first_digit_position(str2);\n  if (pos1 == -1 &amp;&amp; pos2 == -1)\n    return nullptr;\n  if (pos1 == -1) return str2;\n  if (pos2 == -1) return str1;\n  if (pos1 &lt; pos2) return str1;\n  if (pos2 &lt; pos1) return str2;\n  if (str1[pos1] == str2[pos2])\n    return nullptr;\n  return str1[pos1] &lt; str2[pos2]\n         ? str1 : str2;\n}',
+  ['first_digit_position returns -1 for nullptr','It loops with isdigit and returns the FIRST index, else -1','first_digit returns nullptr if either string is nullptr, or if neither has a digit','If only one has a digit, it returns that one. Otherwise the smaller position wins.','At the same position, the smaller digit wins. Equal digits give nullptr.']],
+ ['make','Deck 9','The program app is built from main.c and stack.c. Both include stack.h. Write a Makefile with separate compilation and a clean target. Then write what make prints (a) the first time, and (b) after touch stack.c.','',
+  'app: main.o stack.o\n⇥gcc -o app main.o stack.o\n\nmain.o: main.c stack.h\n⇥gcc -c main.c\n\nstack.o: stack.c stack.h\n⇥gcc -c stack.c\n\n.PHONY: clean\nclean:\n⇥rm -f *.o app\n\n<i>(a) first make:</i>\ngcc -c main.c\ngcc -c stack.c\ngcc -o app main.o stack.o\n<i>(b) after touch stack.c:</i>\ngcc -c stack.c\ngcc -o app main.o stack.o',
+  ['app is the FIRST rule: app: main.o stack.o, linked with gcc -o app main.o stack.o','main.o: main.c stack.h, with gcc -c main.c','stack.o: stack.c stack.h, with gcc -c stack.c','Each command starts with a TAB (⇥), and clean: rm -f *.o app','(a) the 3 commands in order; (b) only gcc -c stack.c and the link']],
+];
+const ITEMS = [...A.map(x => ({k:'mc', topic:x[0], src:x[1], q:x[2], code:x[3], o:x[4], why:x[5]})),
+               ...B.map(x => ({k:'sa', topic:x[0], src:x[1], q:x[2], code:x[3], model:x[4], rub:x[5]}))];
+const $ = id => document.getElementById(id);
+let pos, res;
+$('name').textContent = 'CS 2211 mock exam'; $('dots').innerHTML = ITEMS.map(() => '<i></i>').join('');
+function start() { pos = 0; res = ITEMS.map(() => null); show(); }
+const jump = k => { if (k < 0 || k > ITEMS.length) return; pos = k; k === ITEMS.length ? end() : show(); };
+function paintDots() {
+  [...$('dots').children].forEach((d,j) => { d.className = ''; const r = res[j];
+    if (r && r.ok !== undefined) d.classList.add(r.ok ? 'ok' : 'bad'); else if (r) d.classList.add('on'); else if (j === pos) d.classList.add('on'); });
+}
+function show() {
+  const it = ITEMS[pos], mc = it.k === 'mc', n = mc ? pos + 1 : pos - A.length + 1;
+  $('count').textContent = `${pos+1} / ${ITEMS.length}`; paintDots();
+  $('prev').disabled = !pos; $('skip').disabled = false;
+  $('tag').className = 'tag ' + (mc ? 'check' : 'run'); $('tag').textContent = mc ? 'Part A · 2 marks' : 'Part B · 5 marks';
+  $('title').textContent = mc ? `Question ${n}` : `Short answer ${n}`;
+  $('line').innerHTML = `<span class="src">${it.topic} · from ${it.src}</span>`;
+  $('vis').innerHTML = it.code ? P(it.code) : ''; $('q').textContent = it.q; $('opts').innerHTML = ''; $('fb').textContent = '';
+  $('quiz').hidden = false; $('go').hidden = false;
+  mc ? showMC(it) : showSA(it);
+}
+function showMC(it) {
+  const r = res[pos];
+  const bs = it.o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.k = k; return b; });
+  (r ? bs.map((b,k) => [r.order[k], b]) : bs.map(b => [Math.random(), b])).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  const order = bs.map(b => [...$('opts').children].indexOf(b));
+  const mark = (pick) => { bs.forEach(x => x.disabled = true); bs[0].classList.add('right'); if (pick !== 0) bs[pick].classList.add('wrong');
+    $('fb').textContent = (pick === 0 ? '✓ ' : '✗ ') + it.why; $('go').hidden = false; $('go').textContent = 'Next →'; $('go').onclick = next; };
+  if (r) { mark(r.pick); return; }
+  $('go').hidden = true;
+  bs.forEach((b,k) => b.onclick = () => { res[pos] = {ok: k === 0, pick: k, order}; paintDots(); mark(k); });
+}
+function showSA(it) {
+  const r = res[pos];
+  $('quiz').hidden = true;
+  const top = () => '<p class="line" id="saq" style="font-weight:600"></p>' + (it.code ? P(it.code) : '');
+  $('vis').innerHTML = top(); $('saq').textContent = it.q;
+  $('fb').textContent = r ? '' : 'Write your answer on paper first.';
+  const reveal = () => {
+    $('vis').innerHTML = top() + '<p class="src" style="margin:4px 0 0">Model answer</p>' + P(it.model) +
+      '<p class="src" style="margin:4px 0 0">Tick each point your answer has (1 mark each)</p><div class="rub">' +
+      it.rub.map((t,k) => `<label><input type="checkbox" data-k="${k}"${r && r.ticks[k] ? ' checked' : ''}> <span>${t}</span></label>`).join('') + '</div>';
+    $('saq').textContent = it.q;
+    const boxes = [...$('vis').querySelectorAll('input')];
+    const save = () => { const ticks = boxes.map(b => b.checked); res[pos] = {marks: ticks.filter(Boolean).length, ticks}; $('fb').textContent = `${res[pos].marks} / 5`; paintDots(); };
+    boxes.forEach(b => b.onchange = save); save();
+    $('go').textContent = 'Next →'; $('go').onclick = next;
+  };
+  if (r) { reveal(); return; }
+  $('go').textContent = 'Show model answer'; $('go').onclick = reveal;
+}
+function next() { pos + 1 < ITEMS.length ? jump(pos + 1) : jump(ITEMS.length); }
+function end() {
+  pos = ITEMS.length; paintDots(); $('prev').disabled = false; $('skip').disabled = true;
+  const mcs = res.slice(0, A.length), sas = res.slice(A.length);
+  const right = mcs.filter(r => r && r.ok).length, done = mcs.filter(Boolean).length;
+  const pa = right * 2, pb = sas.reduce((s,r) => s + (r ? r.marks : 0), 0), tot = pa + pb;
+  const miss = mcs.map((r,i) => r && !r.ok ? `Q${i+1} (${A[i][0]})` : null).filter(Boolean);
+  const skipped = res.map((r,i) => r ? null : (i < A.length ? `Q${i+1}` : `B${i-A.length+1}`)).filter(Boolean);
+  $('count').textContent = 'Done'; $('tag').className = 'tag check'; $('tag').textContent = 'Result';
+  $('title').textContent = `${tot} / 75 (${Math.round(tot/75*100)}%)`;
+  $('line').textContent = `Part A: ${pa} / 50 (${right} of 25 right). Part B: ${pb} / 25.`;
+  $('vis').innerHTML = '<div class="note">' + (miss.length ? 'Missed: ' + miss.join(', ') + '.' : 'No mistakes in Part A.') +
+    (skipped.length ? '<br>Not answered: ' + skipped.join(', ') + '.' : '') + '<br>Type the question numbers in the chat to get an explanation.</div>';
+  $('quiz').hidden = true; $('fb').textContent = ''; $('go').hidden = false; $('go').textContent = 'Start again'; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos - 1); $('skip').onclick = () => jump(pos + 1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script>
+</body></html>

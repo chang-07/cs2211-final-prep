@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 16. Operators</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '16. Operators (L6)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const NOTE = s => `<p style="font-size:13px;color:var(--muted-foreground)">${s}</p>`;
+const STEPS = [
+ {t:'Arithmetic operators', l:'+ - * work as usual. + and - are also unary (-a). Integer / cuts the fraction toward 0. % gives the remainder.',
+  v:T(['Code','Result'],[['17 / 5','3'],['17 % 5','2'],['7 / 2 * 2','6 (7 / 2 is 3 first)'],['-7 / 2','-3 (toward 0, not -4)'],['-7 % 2','-1 (sign of the LEFT operand)'],['7 % -2','1'],['x / 0, x % 0','undefined behaviour']]) + NOTE('Rule: (a / b) * b + a % b == a. Example: 10 / 3 * 3 + 10 % 3 = 9 + 1 = 10.')},
+ {t:'Check', l:'', q:[
+  ['What is the value of 17 % 5?',['2','3','4','5'],'17 = 3 × 5 + 2.'],
+  ['What is -7 / 2 in C?',['-3','-4','-3.5','3'],'Integer division cuts toward 0.'],
+  ['What is -7 % 2 in C?',['-1','1','0','-2'],'The result has the sign of the left operand.'],
+  ['When are / and % NOT well defined?',['When the second operand is 0','When the first operand is 0','When both operands are unsigned','When the result is negative'],'Division by 0 is undefined behaviour.']]},
+ {t:'size_t and unsigned overflow', l:'size_t holds values from 0 to SIZE_MAX (in stdint.h). Unsigned arithmetic wraps around, as if you used % (SIZE_MAX + 1).',
+  v:T(['Platform','SIZE_MAX'],[['16-bit','2^16 - 1 = 65,535'],['32-bit','2^32 - 1 = 4,294,967,295'],['64-bit (GAUL)','2^64 - 1 = 18,446,744,073,709,551,615']]) + P('SIZE_MAX + 1   <i>→ 0</i>\n(size_t)0 - 1  <i>→ SIZE_MAX</i>') + NOTE('Unsigned / and % can never overflow. Their results are never larger than their operands.')},
+ {t:'Operators that modify objects', l:'The left side of = must be an object (an lvalue). The right side is a value (an rvalue). Assignment is itself an expression.',
+  v:P('x = 9;        <i>x: lvalue/object, 9: rvalue/value</i>\n9 = x;        ✗ 9 is not an object\n\ni += 9;       <i>i = i + 9</i>\ni *= 2;       <i>also -= /= %=</i>\n++i;          <i>i += 1</i>\n--i;          <i>i -= 1</i>\n\np = q = 5;    <i>right to left: q = 5, then p = 5</i>')},
+ {t:'Prefix vs postfix', l:'Both forms change the variable. The difference is the VALUE the expression gives.',
+  v:T(['Form','Value given','Then'],[['++i','the NEW value','i is already +1'],['i++','the OLD value','i becomes +1 after'],['--i','the NEW value','i is already -1'],['i--','the OLD value','i becomes -1 after']]) + P('x = 5;  y = x++;   <i>y = 5, x = 6</i>\nx = 5;  y = ++x;   <i>y = 6, x = 6</i>')},
+ {t:'Run it: ++ and --', l:'Watch the value that goes into y. Compare it with the new value of x.',
+  code:['int x = 5, y;','y = x++;','printf("%d %d\\n", x, y);','y = ++x;','printf("%d %d\\n", x, y);','x -= 2;','y = x-- * 2;','printf("%d %d\\n", x, y);'],
+  frames:[{at:0,s:{x:'5',y:'?'}},{at:1,s:{x:'6',y:'5'},n:'x++ gives the OLD value 5 to y. Then x becomes 6.'},{at:2,o:'6 5\n'},{at:3,s:{x:'7',y:'7'},n:'++x adds 1 FIRST. y gets the new value 7.'},{at:4,o:'7 7\n'},{at:5,s:{x:'5'},n:'x = 7 - 2.'},{at:6,s:{x:'4',y:'10'},n:'x-- gives 5, so y = 5 * 2. Then x becomes 4.'},{at:7,o:'4 10\n'}]},
+ {t:'Check', l:'', q:[
+  ['If x is 5, and we initialize y = x++, what are x and y?',['x is 6 and y is 5','x is 5 and y is 5','x is 5 and y is 6','x is 6 and y is 6'],'Postfix gives the old value, then increments.'],
+  ['int i = 3; int j = ++i * 2; What are i and j?',['i = 4, j = 8','i = 3, j = 6','i = 4, j = 6','i = 3, j = 8'],'Prefix: i becomes 4 first, then 4 * 2.'],
+  ['int i = 3; int j = i--; What are i and j?',['i = 2, j = 3','i = 2, j = 2','i = 3, j = 3','i = 3, j = 2'],'j gets the old value 3.'],
+  ['Which of these is NOT an lvalue?',['5','x','a[2]','*p'],'A literal is a value, not an object. You cannot assign to it.']]},
+ {t:'Side effects: the "evil" chain', l:'C lets you change many objects in one statement. Do not do it. Gustedt: "Never modify more than one object in a statement."',
+  v:P('a = b = c += ++d;\n<i>is the same as</i>\na = (b = (c += (++d)));\n\n<i>Better: one change per line</i>\n++d;\nc += d;\nb = c;\na = b;') + NOTE('Worse: i = i++; and printf("%d %d", i, i++); change and read i with no fixed order. The result is undefined.')},
+ {t:'Run it: the chain', l:'Assignment goes right to left. Each part gives its new value to the part on its left.',
+  code:['int a, b, c = 10, d = 1;','a = b = c += ++d;','printf("%d %d %d %d\\n",','       a, b, c, d);'],
+  frames:[{at:0,s:{a:'?',b:'?',c:'10',d:'1'}},{at:1,s:{d:'2'},n:'Innermost first: ++d makes d 2 and gives 2.'},{at:1,s:{c:'12'},n:'c += 2 makes c 12 and gives 12.'},{at:1,s:{b:'12'},n:'b = 12 gives 12.'},{at:1,s:{a:'12'},n:'a = 12. Four objects changed in ONE statement.'},{at:2,o:'12 12 12 2\n'}]},
+ {t:'Comparison operators', l:'< <= > >= == != give an int: 1 for true, 0 for false. So you can add them.',
+  v:P('(3 &lt; 5) + (3 == 3)  <i>1 + 1 = 2</i>\n(a &lt; b) + (a == b) + (a > b)\n                    <i>always 1</i>\n\n3 > 2 > 1     <i>(3 > 2) > 1 → 1 > 1 → 0</i>\n\nif (x = 5)    <i>ASSIGNS 5: always true</i>\nif (x == 5)   <i>compares</i>') + NOTE('For any a and b, exactly ONE of &lt;, ==, > is true. gcc warns about 3 > 2 > 1 and if (x = 5), but they compile.')},
+ {t:'Check', l:'', q:[
+  ['What does (3 < 5) + (3 == 3) evaluate to?',['2','1','0','true'],'Each comparison gives 1.'],
+  ['size_t c = (a < b) + (a == b) + (a > b); What is c?',['1, for any a and b','0','3','It depends on a and b'],'Exactly one of the three is true.'],
+  ['What is the value of 3 > 2 > 1?',['0','1','2','A compile error'],'3 > 2 gives 1. Then 1 > 1 gives 0.'],
+  ['int x = 0; if (x = 5) puts("ran"); What happens?',['It prints ran, and x is now 5','Nothing prints','A compile error','It prints ran, and x is still 0'],'= assigns. The value 5 is nonzero, so it is true.']]},
+ {t:'Logical operators', l:'! is not, && is and, || is or. They give 1 or 0. Any nonzero value counts as true.',
+  v:T(['Code','Result'],[['!5','0'],['!0','1'],['5 && 0','0'],['5 || 0','1']]) + P('<i>Short-circuit example</i>\nif (b != 0 && a / b > 1)\n  ++x;\n<i>b is 0 → the left side is false →\n a / b never runs, so no crash</i>') + NOTE('&& stops at the first false. || stops at the first true. The right side may never run.')},
+ {t:'Run it: leap year', l:'This is the leap year function from the course. Watch where && and || stop early.',
+  code:['bool leap(unsigned y) {','  return !(y % 4) &&','    ((y % 100) || !(y % 400));','}','printf("%d %d %d\\n",','  leap(1900), leap(2000),','  leap(2023));'],
+  frames:[{at:1,s:{y:'1900','!(y % 4)':'!0 = 1'},n:'1900 % 4 is 0. !0 is 1, so && must check the right side.'},{at:2,s:{'y % 100':'0','!(y % 400)':'!300 = 0'},n:'0 || 0 gives 0. 1 && 0 gives 0: 1900 is NOT a leap year.'},{at:1,s:{y:'2000','!(y % 4)':'1'}},{at:2,s:{'y % 100':'0','!(y % 400)':'!0 = 1'},n:'0 || 1 gives 1. 1 && 1 gives 1.'},{at:1,s:{y:'2023','!(y % 4)':'!3 = 0','y % 100':'(not run)','!(y % 400)':'(not run)'},n:'The left side is 0, so && stops. The right side never runs.'},{at:5,o:'0 1 0\n'}]},
+ {t:'Conditional operator ?:', l:'cond ? e2 : e3 means: if cond, then e2, else e3. It has 3 operands, so it is also called the ternary operator.',
+  v:P('if (i > j)\n  printf("%d\\n", i);\nelse\n  printf("%d\\n", j);\n<i>same as</i>\nprintf("%d\\n", i > j ? i : j);\n\nreturn n >= 0 ? n : -n;  <i>a good use</i>') + NOTE('Do not overuse it. Complex ?: expressions are hard to read.')},
+ {t:'Evaluation order', l:'Only some operators fix which operand runs first. For the rest, the order is not specified.',
+  v:T(['Operators','Order'],[['&&  ||  ?:','left operand FIRST (it is the condition)'],['f() + g()','not specified'],['f(a(), b())','not specified'],[',','left first, but avoid it: commas also separate']]) + NOTE('This is one more reason side effects are dangerous. Do not depend on the order.')},
+ {t:'Check', l:'', q:[
+  ['What is the value of 3 > 5 ? 10 : 20?',['20','10','0','3'],'3 > 5 is false, so the result is the third operand.'],
+  ['int x = 0; What is x != 0 && 10 / x > 1?',['0, and 10 / x never runs','A division by zero crash','1','Undefined behaviour'],'&& stops at the first false operand.'],
+  ['int m = 0, k = 0; if (k == 0 || ++m) {} What is m?',['0','1','2','Undefined'],'k == 0 is true, so || stops. ++m never runs.'],
+  ['Which operators ALWAYS evaluate their left operand first?',['&&, ||, and ?:','+ and *','All binary operators','= and +='],'For most other operators the order is not specified.'],
+  ['What does leap(2024) return? (!(y%4) && ((y%100) || !(y%400)))',['1 (true)','0 (false)','24','Undefined'],'!0 = 1. 24 is nonzero, so || stops at 1.']]},
+ {t:'Precedence and associativity', l:'Higher rows bind first. Most operators group left to right. Unary, ?: and assignment group right to left.',
+  v:T(['Operators','Rank'],[['x++  x--  a[i]  f()  s.m','1 (highest), postfix'],['++x  --x  -x  !x  &x  *p  (type)  sizeof','2, right to left'],['*  /  %','3'],['+  -','4'],['&lt;  &lt;=  >  >=','5'],['==  !=','6'],['&&','7'],['||','8'],['?:','9, right to left'],['=  +=  -=  *=  …','10, right to left'],[',','11 (lowest)']])},
+ {t:'Check', l:'', q:[
+  ['What is 2 + 3 * 4?',['14','20','24','9'],'* binds tighter than +.'],
+  ['What is 10 - 4 - 3?',['3','9','1','-3'],'- groups left to right: (10 - 4) - 3.'],
+  ['What is !0 + 1?',['2','0','1','A compile error'],'Unary ! binds first: !0 is 1, then 1 + 1.'],
+  ['What is 1 + 2 == 3 && 4?',['1','0','4','3'],'(1 + 2) == 3 gives 1. Then 1 && 4 gives 1.'],
+  ['int i = 2; int j = -i++; What are i and j?',['i = 3, j = -2','i = 3, j = -3','i = 2, j = -2','i = 1, j = -2'],'Postfix ++ binds first: -(i++). It gives the old 2.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>

@@ -1,0 +1,227 @@
+<!doctype html><html><head><meta charset="utf-8"><title>CS 2211 Synthetic Final 1: Answer Key</title><style>
+@page{size:letter;margin:.55in .6in}*{box-sizing:border-box}html,body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:10pt/1.38 Arial,Helvetica,sans-serif;color:#000;background:#fff}
+h1{font-size:17pt;margin:0 0 2pt}
+.sub{color:#555;margin:0 0 10pt}
+h2{font-size:12.5pt;margin:16pt 0 6pt;padding:0 0 2pt;color:var(--c);border-bottom:1.8pt solid var(--c);break-after:avoid}
+h3{font-size:10.5pt;margin:0 0 3pt;color:var(--c)}
+.q{margin:0 0 11pt;break-inside:avoid}
+p{margin:0 0 4pt}
+ul,ol{margin:0 0 4pt;padding-left:16pt}li{margin:0 0 1pt}
+code{font:9pt Menlo,monospace}
+pre{font:8.8pt/1.3 Menlo,monospace;margin:3pt 0 5pt;padding:3pt 0 3pt 8pt;border-left:2.4pt solid var(--c);background:color-mix(in srgb,var(--c) 6%,#fff);white-space:pre}
+.k{background:color-mix(in srgb,var(--c) 11%,#fff);padding:5pt 8pt;margin:0 0 8pt;border-radius:3pt}
+table{border-collapse:collapse;margin:3pt 0 5pt;width:100%}td,th{border-bottom:.6pt solid #bbb;padding:2pt 10pt 2pt 0;text-align:left;vertical-align:top}th{color:var(--c)}
+td.n{width:22pt;font-weight:700}td.l{width:22pt;font-weight:700;color:var(--c)}
+.marks{float:right;font-weight:400;color:#666;font-size:9pt}
+.cols{display:grid;grid-template-columns:1fr 1fr;column-gap:16pt}
+</style></head><body>
+
+<h1>CS 2211 Synthetic Final 1: Answer Key</h1>
+<p class="sub">Do not read this before you finish the exam. Every C answer was compiled and run (clang, C23). Every shell answer was run in a test folder. The output below is the real output.</p>
+
+<section style="--c:#1d4ed8"><h2>Part A: Multiple choice</h2>
+<div class="k"><b>Letters:</b> 1 B · 2 D · 3 A · 4 C · 5 A · 6 B · 7 D · 8 C · 9 A · 10 B · 11 C · 12 D · 13 B · 14 A · 15 C · 16 D · 17 B · 18 C · 19 A · 20 D · 21 B · 22 C · 23 D · 24 A · 25 C</div>
+<table>
+<tr><th>#</th><th></th><th>Why</th></tr>
+<tr><td class="n">1</td><td class="l">B</td><td><code>docs</code> is beside <code>src</code>, not inside it. Go up with <code>../</code>, then into <code>docs</code>. <code>.</code> = here.</td></tr>
+<tr><td class="n">2</td><td class="l">D</td><td>A hard link points to the data, so the data stays after <code>rm a.txt</code>. A soft link points to the name <code>a.txt</code>, which is gone.</td></tr>
+<tr><td class="n">3</td><td class="l">A</td><td><code>&gt;</code> overwrites, so <code>three</code> wipes <code>one</code> and <code>two</code>. Then <code>&gt;&gt;</code> appends <code>four</code>.</td></tr>
+<tr><td class="n">4</td><td class="l">C</td><td>7 = rwx, 5 = r-x, 4 = r--. Real output: <code>-rwxr-xr--</code>.</td></tr>
+<tr><td class="n">5</td><td class="l">A</td><td>New files start at 666 (no x). 666 with 027 blocked = 640 = <code>rw-r-----</code>.</td></tr>
+<tr><td class="n">6</td><td class="l">B</td><td><code>uniq</code> only removes ADJACENT repeats: red, blue, red, blue = 4 lines. Use <code>sort</code> first to get 2.</td></tr>
+<tr><td class="n">7</td><td class="l">D</td><td><code>-v</code> = lines NOT matching, <code>-c</code> = count. (b) has the order wrong: <code>grep WORD FILE</code>.</td></tr>
+<tr><td class="n">8</td><td class="l">C</td><td>1 digit, then 0+ digits, then a real dot (<code>\.</code>), then exactly 1 digit, then the end. <code>3.14</code> has 2 digits after the dot.</td></tr>
+<tr><td class="n">9</td><td class="l">A</td><td>Single quotes = literal <code>$y</code>. Double quotes expand to 10. Plain <code>y</code> has no <code>$</code>, so it is just the letter y.</td></tr>
+<tr><td class="n">10</td><td class="l">B</td><td><code>$#</code> = 3 (1 line). <code>"$@"</code> keeps <code>"two three"</code> as 1 argument, so 3 more lines. Total 4.</td></tr>
+<tr><td class="n">11</td><td class="l">C</td><td>A child process only sees EXPORTED variables. <code>b</code> is exported, <code>a</code> is not.</td></tr>
+<tr><td class="n">12</td><td class="l">D</td><td>The shell searches only the folders in <code>PATH</code>. <code>./prog</code> gives the path directly. (a) is wrong: <code>./prog</code> runs, so it has x.</td></tr>
+<tr><td class="n">13</td><td class="l">B</td><td><code>git add</code> stages the file. <code>git commit</code> records the staged files in the local repo. <code>push</code> sends to a remote.</td></tr>
+<tr><td class="n">14</td><td class="l">A</td><td><code>unsigned char</code> holds 0–255 and wraps around: 260 − 256 = 4. Unsigned overflow gives no error.</td></tr>
+<tr><td class="n">15</td><td class="l">C</td><td>It starts at <code>case 2</code> and falls through to <code>case 3</code> until <code>break</code>.</td></tr>
+<tr><td class="n">16</td><td class="l">D</td><td><code>*p = *q</code> sets a = 8. <code>p = q</code> moves the arrow to b. <code>*p = 1</code> sets b = 1.</td></tr>
+<tr><td class="n">17</td><td class="l">B</td><td><code>a</code> is passed by pointer, so it changes to 7. <code>b</code> is passed by value: <code>y = 0</code> changes only the copy.</td></tr>
+<tr><td class="n">18</td><td class="l">C</td><td><code>pp</code> → <code>p</code> → <code>x</code>. <code>*pp</code> is <code>p</code> (an address), <code>**pp</code> is <code>x</code> = 10.</td></tr>
+<tr><td class="n">19</td><td class="l">A</td><td><code>p</code> points to 20. <code>*p + 2</code> = (20) + 2 = 22. <code>*(p + 2)</code> = <code>a[3]</code> = 40.</td></tr>
+<tr><td class="n">20</td><td class="l">D</td><td>In <code>main</code>, <code>arr</code> is a real array: 10 × 4 = 40. In <code>f</code>, <code>a</code> is only a pointer: 8 on GAUL.</td></tr>
+<tr><td class="n">21</td><td class="l">B</td><td><code>sizeof</code> = the full array, 20. <code>strlen</code> counts the letters before <code>'\0'</code>: 5.</td></tr>
+<tr><td class="n">22</td><td class="l">C</td><td><code>fgets</code> keeps the <code>'\n'</code> from Enter: <code>"cat\n"</code> = 4.</td></tr>
+<tr><td class="n">23</td><td class="l">D</td><td>Needs room for the <code>'\0'</code> (+1). (a) is 1 byte short. (b) <code>sizeof(s)</code> = 8, the pointer size. (c) copies only the arrow.</td></tr>
+<tr><td class="n">24</td><td class="l">A</td><td><code>-c</code> = compile only, make the <code>.o</code>, do not link.</td></tr>
+<tr><td class="n">25</td><td class="l">C</td><td>The <code>g</code> inside <code>f</code> is a new local variable. It hides the global one. Only <code>main</code>'s <code>g++</code> changes the global: 6.</td></tr>
+</table></section>
+
+<section style="--c:#be123c;break-before:page"><h2>Part B: Model answers and marking guides</h2>
+
+<div class="q"><h3>B1. Unix command sequence <span class="marks">5 marks</span></h3>
+<div class="cols"><div>
+<pre>1. mkdir shop shop/items shop/archive
+       (or: mkdir -p shop/items shop/archive)
+2. cd shop/items
+   echo "eggs" > list.txt
+3. echo "bread" >> list.txt
+4. cp list.txt ../archive/old.txt
+5. ln list.txt ../archive/hard.txt
+6. ln -s list.txt soft.txt
+7. echo "milk" >> soft.txt
+8. cd ../archive
+   cat hard.txt
+   cat old.txt
+9. wc -l hard.txt
+10. cd ~
+    tar -cvf shop.tar shop
+    tar -tf shop.tar</pre></div><div>
+<p><b>Output of step 8:</b></p>
+<pre>eggs        ← cat hard.txt
+bread
+milk
+eggs        ← cat old.txt
+bread</pre>
+<p><b>Output of step 9:</b></p>
+<pre>3 hard.txt</pre>
+<p><b>Output of <code>tar -tf</code></b> (the order can differ):</p>
+<pre>shop/
+shop/archive/
+shop/items/
+shop/items/list.txt
+shop/items/soft.txt
+shop/archive/old.txt
+shop/archive/hard.txt</pre></div></div>
+<p><b>Marking guide</b> (1 mark each):</p>
+<ul><li>Steps 1–3: <code>mkdir</code> with both subdirectories, <code>&gt;</code> to create, <code>&gt;&gt;</code> to append.</li>
+<li>Steps 4–5: <code>../archive/</code> path. <code>cp</code> and <code>ln</code> with the EXISTING file first, the NEW name last.</li>
+<li>Steps 6–7: <code>ln -s</code>, then <code>&gt;&gt;</code> through the link.</li>
+<li>Step 8: <code>cd ../archive</code>, and the correct output: <code>hard.txt</code> shows <code>milk</code>, <code>old.txt</code> does not.</li>
+<li>Steps 9–10: <code>wc -l</code> output, <code>tar -cvf</code> and <code>tar -tf</code>.</li></ul>
+<p><b>Traps:</b> <code>cd archive</code> fails (archive is beside items, not inside it). <code>cat &gt; hard.txt</code> or <code>echo &lt; hard.txt</code> do not print the file. The copy <code>old.txt</code> does not see the later edit, but the hard link does. <code>ln soft.txt list.txt</code> is the wrong order.</p></div>
+
+<div class="q"><h3>B2. Shell script <span class="marks">5 marks</span></h3>
+<div class="cols"><div>
+<pre>#!/bin/sh
+if [ $# -ne 1 ]
+then
+  echo "Usage: bigmatch word"
+  exit 1
+fi
+total=0
+for f in *
+do
+  if [ -f "$f" ]
+  then
+    n=`grep -c "$1" "$f"`
+    if [ $n -gt 2 ]
+    then
+      echo "$f: $n"
+      total=$((total + 1))
+    fi
+  fi
+done
+echo "Total files: $total"</pre></div><div>
+<p><b>Marking guide</b> (1 mark each):</p>
+<ul><li>Checks <code>$#</code> with <code>-ne 1</code> (or <code>!= </code>), prints the usage line, <code>exit 1</code>.</li>
+<li><code>for f in *</code> with <code>[ -f "$f" ]</code>, and quotes around <code>"$f"</code>.</li>
+<li><code>grep -c "$1" "$f"</code> inside backticks (or <code>$( )</code>) to store the count.</li>
+<li><code>[ $n -gt 2 ]</code> and prints <code>"$f: $n"</code>.</li>
+<li>Counter starts at 0, adds 1 with <code>$(( ))</code> or <code>expr</code>, total printed AFTER <code>done</code>.</li></ul>
+<p><b>Also accepted:</b> <code>total=`expr $total + 1`</code>. <code>test -f "$f"</code> for the brackets.</p>
+<p><b>Traps:</b> <code>[-f "$f"]</code> without spaces. <code>total=total+1</code> (no <code>$</code>, no math). <code>total = 0</code> with spaces. <code>grep -c "$f" "$1"</code> (wrong order). <code>-gt</code> not <code>&gt;</code> inside <code>[ ]</code>: <code>&gt;</code> is a redirect. Missing <code>done</code> or <code>fi</code>.</p></div></div></div>
+
+<div class="q"><h3>B3. C string functions <span class="marks">5 marks</span></h3>
+<div class="cols"><div>
+<pre>int first_space_position(const char* str)
+{
+    if (str == nullptr) return -1;
+    for (int i = 0; str[i] != '\0'; i++)
+    {
+        if (str[i] == ' ')
+            return i;
+    }
+    return strlen(str);
+}
+
+const char* longer_first_word(const char* str1,
+                              const char* str2)
+{
+    if (str1 == nullptr || str2 == nullptr)
+        return nullptr;
+    int len1 = first_space_position(str1);
+    int len2 = first_space_position(str2);
+    if (len1 > len2) return str1;
+    if (len2 > len1) return str2;
+    return nullptr;
+}</pre></div><div>
+<p><b>Tested output:</b></p>
+<pre>"hello world" → 5    "cat" → 3
+" x" → 0    "" → 0    nullptr → -1
+("hello world","hi there") → "hello world"
+("hi","hey you")           → "hey you"
+("cat dog","dog")          → nullptr</pre>
+<p><b>Marking guide</b> (1 mark each):</p>
+<ul><li>Null check returns <code>-1</code>.</li>
+<li>Loop to <code>'\0'</code> (or to <code>strlen</code>), returns <code>i</code> at the first <code>' '</code>.</li>
+<li>Returns <code>strlen(str)</code> when there is no space (after the loop, not inside it).</li>
+<li>Second function: null check for BOTH strings, calls the first function on each.</li>
+<li>Returns the pointer (<code>str1</code> / <code>str2</code>, no <code>*</code>), and <code>nullptr</code> on a tie.</li></ul>
+<p><b>Traps:</b> <code>if str == nullptr</code> without parentheses. <code>return -1</code> from the pointer function. <code>return *str1</code> (that is a char). <code>else return strlen(str)</code> inside the loop: it stops after 1 letter. <code>str[i] == " "</code> (double quotes = a string, not a char).</p></div></div></div>
+
+<div class="q"><h3>B4. Makefile <span class="marks">5 marks</span></h3>
+<div class="cols"><div>
+<p><b>(a)</b> 2 marks: 1 for the 4 compiles in the order of the <code>prog:</code> line, 1 for <code>rm</code> first and the link last.</p>
+<pre>rm -f *.o prog
+gcc -c main.c
+gcc -c list.c
+gcc -c io.c
+gcc -c util.c
+gcc -o prog main.o list.o io.o util.o</pre>
+<p><b>(b)</b> 2 marks: 1 for the correct 3 files, 1 for the order and the link.</p>
+<pre>gcc -c list.c
+gcc -c io.c
+gcc -c util.c
+gcc -o prog main.o list.o io.o util.o</pre></div><div>
+<p><b>Why (b):</b> <code>list.c</code> is in <code>list.o</code>. <code>util.h</code> is in <code>io.o</code> and <code>util.o</code>. <code>main.o</code> lists neither, so it is skipped. The order comes from the <code>prog:</code> line (main, list, io, util), NOT from the order of the rules in the file.</p>
+<p><b>(c)</b> 1 mark: <b>True.</b> <code>make</code> with no target builds the FIRST target in the makefile. If <code>clean</code> is first, <code>make</code> runs <code>rm -f *.o prog</code>. (Tested: it ran only the <code>rm</code>.)</p>
+<p><b>Traps:</b> following the rule order in the file (util, io, list, main). Rebuilding <code>main.o</code> because "main includes io.h". make only knows what the makefile lists. Forgetting the link. Writing <code>gcc -c util.h</code>: a <code>.h</code> is never compiled.</p></div></div></div>
+
+<div class="q"><h3>B5. Full C program with an array <span class="marks">5 marks</span></h3>
+<div class="cols"><div>
+<pre>#include &lt;stdio.h&gt;
+#define LEN 6
+
+int main(void)
+{
+    int values[LEN];
+    int sum = 0;
+
+    printf("Please enter %d integers:\n", LEN);
+    for (int i = 0; i &lt; LEN; i++)
+    {
+        scanf("%d", &amp;values[i]);
+        sum = sum + values[i];
+    }
+
+    double avg = (double) sum / LEN;
+
+    int count = 0;
+    for (int i = 0; i &lt; LEN; i++)
+    {
+        if (values[i] &gt; avg)
+            count++;
+    }
+
+    printf("Average: %.2f\n", avg);
+    printf("Above average: %d\n", count);
+    return 0;
+}</pre></div><div>
+<p><b>Tested output</b> for <code>3 5 8 1 9 6</code>:</p>
+<pre>Average: 5.33
+Above average: 3</pre>
+<p><b>Marking guide</b> (1 mark each):</p>
+<ul><li><code>#include &lt;stdio.h&gt;</code> and <code>#define LEN 6</code> (no <code>=</code>, no <code>;</code>).</li>
+<li><code>int values[LEN]</code> and a loop from 0 to <code>LEN - 1</code>.</li>
+<li><code>scanf("%d", &amp;values[i])</code> with the <code>&amp;</code>.</li>
+<li>Average as a <code>double</code> with a cast, printed with <code>%.2f</code>.</li>
+<li>Second loop counts <code>values[i] &gt; avg</code>, prints the count.</li></ul>
+<p><b>Traps:</b> <code>sum / LEN</code> with 2 ints is integer division: 32 / 6 = 5, so it prints <code>5.00</code>. Cast first: <code>(double) sum / LEN</code>. <code>#define LEN = 6;</code>. <code>i &lt;= LEN</code> reads 1 slot past the end. Counting "above average" in the FIRST loop: the average is not known yet.</p></div></div></div>
+
+</section>
+</body></html>

@@ -1,0 +1,316 @@
+<!doctype html><html><head><meta charset="utf-8"><title>CS 2211 Final Sheet</title><style>
+@page{size:letter;margin:0}*{box-sizing:border-box}html,body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:8pt/1.24 Arial,Helvetica,sans-serif;color:#000;background:#fff}
+.page{width:8.5in;height:11in;padding:.24in .3in;display:grid;grid-template-columns:1fr 1fr;gap:0 .22in;overflow:hidden;background:#fff}
+.page+.page{break-before:page}.col{min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+h1{font-size:9pt;margin:0 0 3pt;color:#555;font-weight:700;letter-spacing:.04em}
+h2{font-size:10.5pt;margin:0 0 2pt;padding:0 0 1pt;color:var(--c);border-bottom:1.6pt solid var(--c)}
+p{margin:0 0 2.5pt}
+b{color:var(--c)}
+table{border-collapse:collapse;width:100%;margin:1pt 0 3pt}td,th{border-bottom:.5pt solid #bbb;padding:1pt 4pt 1pt 0;text-align:left;vertical-align:top}th{color:var(--c);font-size:7.8pt}
+td code,p code{font:7.4pt Menlo,monospace}
+pre{font:7.2pt/1.17 Menlo,monospace;margin:1pt 0 3.5pt;padding:0 0 0 5pt;border-left:2pt solid var(--c);white-space:pre}pre i{font-style:normal;color:#666}pre b{font-weight:700}
+.k{background:color-mix(in srgb,var(--c) 11%,#fff);padding:2pt 5pt;margin:0 0 3pt;border-radius:2pt}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 8pt}
+.front{font-size:7.5pt;line-height:1.17}.front td,.front th{padding:.6pt 3pt .6pt 0}.front td code,.front p code{font-size:6.9pt;white-space:nowrap}.front pre{font-size:6.9pt;line-height:1.12}.front h2{font-size:10pt}.front table{margin:1pt 0 2pt}
+</style></head><body>
+
+<!-- ================= FRONT ================= -->
+<div class="page front"><div class="col">
+<h1>CS 2211 FINAL · FRONT: UNIX, SHELL, TOOLS</h1>
+
+<section style="--c:#1d4ed8"><h2>1. Files and paths</h2>
+<p class="k"><b>/</b> = root (the top). <b>~</b> = home. <b>.</b> = here. <b>..</b> = parent. <b>/root</b> is the root USER's home, NOT the top. Folder beside you → <code>../name</code>.</p>
+<table>
+<tr><td><code>cp a b</code> · <code>mv a b</code></td><td>copy / rename. Both <b>OVERWRITE b</b>, no prompt. Old first, NEW last</td></tr>
+<tr><td><code>cp a b c DIR</code></td><td>2+ sources: the last name must be a directory</td></tr>
+<tr><td><code>rm</code></td><td><code>-r</code> whole folder · <code>-i</code> ask first · <code>-f</code> force, no errors · <code>-d</code> empty dir</td></tr>
+<tr><td><code>cp -r</code> · <code>rmdir</code> · <code>mkdir -p</code></td><td>copy a folder · delete an EMPTY folder · make parents too</td></tr>
+<tr><td><code>ls</code></td><td><code>-a</code> all, with hidden .names · <code>-l</code> long (perms, size) · <code>-F</code> marks: / dir, * exec</td></tr>
+<tr><td><code>cd</code> · <code>pwd</code> · <code>touch f</code></td><td>go home · print path · create f / new time</td></tr>
+<tr><td><code>cat f</code> · <code>echo hi</code></td><td><b>print a FILE</b> · print the TEXT itself</td></tr>
+<tr><td><code>head -n 5</code> · <code>tail -n 5</code></td><td>first / last 5 lines (default 10) · <code>less</code> page view (q)</td></tr>
+<tr><td><code>find . -name "*.c" -type f</code></td><td><code>-name</code> match name · <code>-type f</code> files · <code>-type d</code> dirs</td></tr>
+<tr><td><code>tar</code></td><td><code>-c</code> create · <code>-t</code> list · <code>-x</code> extract · <code>-v</code> show names · <code>-f</code> archive name next · <code>-z</code> gzip<br><b>Always with f:</b> <code>tar -cvf a.tar dir</code> · <code>tar -tf a.tar</code> · <code>tar -xvf a.tar</code></td></tr>
+<tr><td><code>man ls</code> (q) · <code>whatis</code></td><td>manual · 1 line. <code>alias</code> is lost at logout</td></tr>
+</table></section>
+
+<section style="--c:#1d4ed8"><h2>2. Wildcards and quotes</h2>
+<p class="k">The <b>shell expands the pattern FIRST</b>, then the command runs.</p>
+<table>
+<tr><td><code>*</code> any text (empty too)</td><td><code>?</code> exactly 1 char</td><td><code>[a-c]</code> 1 of · <code>[!a-c]</code> none</td></tr></table>
+<table>
+<tr><td><code>cp *.dat</code></td><td>= <code>cp a.dat b.dat</code> → b.dat is a <b>copy of a.dat</b></td></tr>
+<tr><td><code>mv *.c *.cpp</code></td><td><b>fails</b>: target *.cpp is not a directory</td></tr>
+<tr><td><code>ls ??*.txt</code></td><td>2 or more chars before .txt</td></tr>
+<tr><td><code>touch my doc.txt</code></td><td><b>2 files</b>. <code>'my doc.txt'</code> or <code>my\ doc.txt</code> = 1</td></tr>
+<tr><td><code>rm 'file?'</code></td><td>only the file named file? (quotes stop *, ?)</td></tr>
+</table>
+<p>Only <b>/</b> is illegal in a name (path separator). Names are case sensitive.</p></section>
+
+<section style="--c:#15803d"><h2>3. Links and inodes</h2>
+<p>An <b>inode</b> holds a file's metadata. A directory maps names → inode numbers.</p>
+<table><tr><th></th><th>hard: <code>ln a b</code></th><th>soft: <code>ln -s a c</code></th></tr>
+<tr><td>points to</td><td>the DATA (same inode)</td><td>the NAME a (own inode)</td></tr>
+<tr><td>directories?</td><td>no</td><td>yes</td></tr>
+<tr><td>after <code>rm a</code></td><td><b>still has the data</b></td><td><b>broken</b></td></tr></table><p><code>ln EXISTING NEW</code> (like cp). <code>-s</code> = soft (symbolic). <code>cp</code> = separate file: later edits not seen.</p></section>
+
+<section style="--c:#7e22ce"><h2>4. Permissions</h2>
+<p class="k"><b>r = 4, w = 2, x = 1.</b> Digits: owner, group, others. <code>chmod 742</code> → group = <b>r</b>.</p>
+<p><code>-rwxr-x--- 2 ana grp 120 …</code> type, owner, group, others, link count.<br>
+Directory: <b>r</b> list names, <b>w</b> create/delete, <b>x</b> enter (cd).<br>
+<code>chmod u+x,g-w,o=r f</code>: <b>u</b> user · <b>g</b> group · <b>o</b> others · <b>a</b> all; <b>+</b> add · <b>-</b> remove · <b>=</b> set exactly. <code>a=x</code> = 111</p>
+<p class="k"><b>umask:</b> file = <b>666 &amp; ~umask</b>, dir = <b>777 &amp; ~umask</b>. Remove bits, never subtract.</p>
+<table><tr><th>umask</th><th>file</th><th>dir</th></tr>
+<tr><td>022</td><td>644 rw-r--r--</td><td>755</td></tr>
+<tr><td>002</td><td>664 rw-rw-r--</td><td>775</td></tr></table></section>
+
+<section style="--c:#b45309"><h2>5. Processes</h2>
+<table>
+<tr><td><code>cmd &amp;</code> → <code>[1] 4321</code></td><td>job number %1, PID 4321</td></tr>
+<tr><td><code>jobs</code> · <code>ps</code></td><td>your jobs · your processes</td></tr>
+<tr><td>Ctrl+C · Ctrl+Z</td><td>kill (SIGINT) · <b>stop</b> it, then <code>fg</code> or <code>bg</code></td></tr>
+<tr><td><code>fg %1</code> · <code>bg %1</code></td><td>to foreground · continue in background</td></tr>
+<tr><td><code>kill 4321</code> / <code>kill %1</code></td><td>SIGTERM 15 (default)</td></tr>
+<tr><td><code>kill -9 4321</code></td><td>SIGKILL: <b>cannot be caught</b></td></tr>
+</table>
+<p>A background job that reads the keyboard <b>stops</b>. <code>ulimit -a</code> shows limits.</p></section>
+</div>
+
+<div class="col">
+<section style="--c:#0f766e"><h2>6. Redirection and filters</h2>
+<p><b>0</b> stdin · <b>1</b> stdout · <b>2</b> stderr. <code>&gt;</code> overwrite · <code>&gt;&gt;</code> append · <code>&lt;</code> input · <code>2&gt;</code> errors · <code>|</code> pipe · <b>echo writes: <code>echo x &gt; f</code>, never <code>&lt;</code></b></p>
+<p class="k">Left to right. <code>cmd &gt; f 2&gt;&amp;1</code> → <b>both to f</b>. <code>cmd 2&gt;&amp;1 &gt; f</code> → errors still on the <b>screen</b>.</p>
+<table>
+<tr><td><code>sort</code></td><td><code>-n</code> as numbers · <code>-r</code> reverse · <code>-u</code> unique · <code>-k2</code> by field 2 · <code>-t,</code> split on ,</td></tr>
+<tr><td><code>uniq</code></td><td>drops only NEXT-TO-EACH-OTHER repeats: <code>a a b a</code> → <code>a b a</code>. All repeats: <code>sort | uniq</code> · <code>-c</code> add counts</td></tr>
+<tr><td><code>cut -d, -f2</code></td><td><code>-d,</code> split on , · <code>-f2</code> take field 2</td></tr>
+<tr><td><code>wc</code></td><td><code>-l</code> lines · <code>-w</code> words · <code>-c</code> bytes. <code>wc -l f</code> → <code>3 f</code> · <code>wc -l &lt; f</code> → <code>3</code></td></tr>
+<tr><td><code>tr a-z A-Z</code></td><td>map chars · <code>-d x</code> delete x · <code>-cd 'a-z'</code> keep only a-z</td></tr>
+<tr><td><code>sed 's/old/new/g' f</code></td><td>replace · <code>g</code> = every match in the line</td></tr>
+<tr><td><code>tee f</code> · <code>/dev/null</code></td><td>screen AND file · discard</td></tr>
+</table></section>
+
+<section style="--c:#be185d"><h2>7. Regex (grep)</h2>
+<table>
+<tr><td><code>.</code> 1 char · <code>*</code> 0+ of previous</td><td><code>^</code> start · <code>$</code> end</td></tr>
+<tr><td><code>[abc]</code> 1 of · <code>[^abc]</code> none of</td><td><code>[[:digit:]]</code> · <code>\&lt; \&gt;</code> word</td></tr>
+<tr><td>basic: <code>\? \+ \{2,3\} \( \) \|</code></td><td><b>grep -E</b>: <code>? + {2,3} ( ) |</code></td></tr>
+<tr><td><code>\(x\)…\1</code></td><td>the same text again</td></tr>
+<tr><td colspan="2"><b>grep</b> <code>-i</code> ignore case · <code>-v</code> lines NOT matching · <code>-c</code> COUNT matching lines · <code>-n</code> line numbers · <code>-q</code> quiet: true/false only (for <code>if</code>) · <code>-l</code> file names only · <code>-w</code> whole word · <code>-o</code> only the match · <code>-E</code> extended</td></tr>
+<tr><td colspan="2"><b>Order:</b> <code>grep WORD FILE</code> searches INSIDE the file · <code>echo $f | grep WORD</code> searches the TEXT (the name)</td></tr>
+</table>
+<p><code>^[A-Z][a-z]*[0-9]$</code> → Room5 ✓, Room55 ✗. Use <b>single quotes</b>.</p></section>
+
+<section style="--c:#1d4ed8"><h2>8. Shell scripts (sh)</h2>
+<p class="k"><b>Exit code 0 = TRUE</b> (opposite of C). <code>x=5</code> with <b>no spaces</b>. Spaces inside <code>[ ]</code>.</p>
+<table>
+<tr><td><code>$1</code>… · <code>$#</code> · <code>"$@"</code></td><td>args · count · all args. <code>./s a "b c"</code> → $# = 2</td></tr>
+<tr><td><code>$0</code> · <code>$?</code> · <code>shift</code></td><td>script name · last exit code · drop $1</td></tr>
+<tr><td><code>'…'</code> · <code>"…"</code> · <code>`cmd`</code></td><td>literal · expands $ · output of cmd</td></tr>
+<tr><td>files</td><td><code>-f</code> regular file · <code>-d</code> directory · <code>-e</code> exists · <code>-s</code> not empty</td></tr>
+<tr><td>strings</td><td><code>-z</code> empty · <code>-n</code> not empty · <code>=</code> equal · <code>!=</code> not equal</td></tr>
+<tr><td>numbers</td><td><code>-eq</code> = · <code>-ne</code> ≠ · <code>-lt</code> &lt; · <code>-le</code> ≤ · <code>-gt</code> &gt; · <code>-ge</code> ≥ · <code>!</code> flips true/false</td></tr>
+</table>
+<div class="two"><pre>#!/bin/sh
+c=0
+for f in *
+do
+  if [ -f "$f" ]
+  then
+    if grep -q "$1" "$f"
+    then
+      c=`expr $c + 1`
+    fi
+  fi
+done
+echo "$c files"</pre>
+<pre>for f in "$@"
+do
+  if [ -d "$f" ]; then
+    echo "$f dir"
+  elif [ -f "$f" ]; then
+    echo "$f file"
+  else
+    echo "$f none"
+  fi
+done
+<i>math: c=$((c + 1))</i>
+<i>while [ ]; do … done</i></pre></div></section>
+
+<section style="--c:#374151"><h2>9. gcc, make, gdb</h2>
+<p><b>preprocess</b> (# lines, #include = text copy) → <b>compile</b> (.o) → <b>link</b> (+ printf etc.)</p>
+<table>
+<tr><td><code>gcc f.c</code> → <b>a.out</b></td><td><code>-o prog</code> name output · <code>-c</code> .o only, no link · <code>-g</code> debug info · <code>-Wall</code> warnings · <code>-E</code> preprocess only · <code>-MM</code> list deps</td></tr>
+<tr><td><code>#include "my.h"</code> · <code>&lt;stdio.h&gt;</code></td><td>local · system. Guard: <code>#ifndef MY_H</code></td></tr>
+</table>
+<div class="two"><pre>app: main.o st.o
+⇥gcc -o app main.o st.o
+main.o: main.c st.h
+⇥gcc -c main.c
+st.o: st.c st.h
+⇥gcc -c st.c
+clean:
+⇥rm -f *.o app</pre>
+<p style="margin-top:1pt"><b>⇥ = TAB.</b> <code>make</code> = <b>first rule</b>. A target is rebuilt if a dependency is newer. touch st.h → both .o + link.<br>
+<b>gdb</b>: <code>break 11</code> · <code>run</code> · <b>next</b> (over a call) · <b>step</b> (INTO) · <b>finish</b> (out) · <code>continue</code> · <code>print x</code> · <code>bt</code> · <code>info locals</code></p></div></section>
+
+<section style="--c:#b45309"><h2>10. Git, environment, Unix</h2>
+<p><b>working dir → git add → staging → git commit → repo.</b> The remote (GitLab) is NOT one of the 3 areas.
+<code>git init</code> (.git) · <code>status</code> · <code>add .</code> · <code>commit -m ""</code> · <b>.gitignore</b>. Git = distributed.</p>
+<p><code>export V=1</code> → children see it. <b>$PATH</b>: searched left → right, first match runs. VM = own kernel; container = shares the host kernel.
+Unix: 1969 Bell Labs; <b>1973 rewritten in C</b> (port only the compiler). OS = resource manager. ssh, not telnet (no encryption).</p></section>
+</div></div>
+
+<!-- ================= BACK ================= -->
+<div class="page"><div class="col">
+<h1>CS 2211 FINAL · BACK: C</h1>
+
+<section style="--c:#7e22ce"><h2>11. Types and values</h2>
+<table><tr><th>GAUL bytes</th><th>limits</th></tr>
+<tr><td>char 1 · short 2 · int 4 · float 4</td><td>INT_MAX = 2³¹−1 = 2147483647</td></tr>
+<tr><td>long 8 · double 8 · size_t 8 · ptr 8</td><td>UINT_MAX = 2³²−1 = 4294967295</td></tr></table>
+<p class="k"><b>Unsigned WRAPS</b>: 0 − 1 = SIZE_MAX, 255 + 1 = 0 for unsigned char, so <code>ch &lt; 256</code> is always true. <b>Signed</b> overflow = undefined.</p>
+<table>
+<tr><td><code>7/2</code> = 3 · <code>7/2.0</code> = 3.5</td><td><code>-7/2</code> = −3 · <code>-7%2</code> = −1 · <code>17%5</code> = 2</td></tr>
+<tr><td><code>double d = 7/2;</code> → 3.0</td><td><code>(int)-3.7</code> → −3 (toward 0)</td></tr>
+<tr><td><code>(float)27/10</code> = 2.7</td><td><code>(float)(27/10)</code> = 2.0</td></tr>
+<tr><td><code>077</code> = <code>0x3f</code> = <code>0b111111</code> = 63</td><td><code>'0'</code> = 48 · <code>'A'</code> = 65 · <code>'a'</code> = 97</td></tr>
+<tr><td><code>-1 &lt; 1u</code> → 0 (false)</td><td><code>0.1 + 0.2 == 0.3</code> → 0</td></tr>
+<tr><td><code>enum {A, B=5, C}</code> → 0, 5, 6</td><td><code>#define X 10</code> (no =, no ;)</td></tr>
+</table>
+<p>size_t = counts · int = can be negative · double = averages. C is <b>statically</b> typed.</p></section>
+
+<section style="--c:#be123c"><h2>12. Operators</h2>
+<p class="k"><code>y = x++</code> → y gets the <b>OLD</b> x. <code>y = ++x</code> → y gets the <b>NEW</b> x.</p>
+<p><b>High → low:</b> <code>x++ a[i] f() . -&gt;</code> │ <code>! - * &amp; ++x (type) sizeof</code> │ <code>* / %</code> │ <code>+ -</code> │ <code>&lt; &lt;= &gt; &gt;=</code> │ <code>== !=</code> │ <code>&amp;&amp;</code> │ <code>||</code> │ <code>?:</code> │ <code>= +=</code> │ <code>,</code></p>
+<table>
+<tr><td><code>(3&lt;5) + (3==3)</code> = 2</td><td>comparisons give 1 or 0</td></tr>
+<tr><td><code>3 &gt; 2 &gt; 1</code> = 0</td><td>(3 &gt; 2) = 1, then 1 &gt; 1</td></tr>
+<tr><td><code>if (x = 5)</code></td><td>ASSIGNS: always true</td></tr>
+<tr><td><code>&amp;&amp;</code> · <code>||</code></td><td>stop at the first false · first true</td></tr>
+<tr><td><code>3 &gt; 5 ? 10 : 20</code> = 20</td><td>Never change 2+ objects in 1 statement</td></tr>
+</table></section>
+
+<section style="--c:#15803d"><h2>13. Flow control and printf</h2>
+<p>0 = false, any other value = true. <b>switch</b>: case = int constant. <b>No break → falls through</b> to the next case.
+<b>while</b> runs 0+ times, <b>do-while</b> 1+. <b>continue</b> → the update. <code>while (x&lt;5) printf(…); x++;</code> → <b>infinite</b> (no braces).</p>
+<table>
+<tr><td><code>%d</code> int · <code>%u</code> · <code>%ld</code> · <code>%zu</code> size_t</td><td><code>%f</code> 6 decimals · <code>%.2f</code> · <code>%g</code> short</td></tr>
+<tr><td><code>%c</code> · <code>%s</code> · <code>%p</code> · <code>%5d</code> · <code>%-5d</code></td><td><code>scanf("%d", &amp;x)</code> · <code>"%s"</code>: no &amp;, 1 word</td></tr>
+</table></section>
+
+<section style="--c:#0f766e"><h2>14. Functions and programs</h2>
+<table>
+<tr><td>prototype</td><td><code>bool f(unsigned);</code> names optional. <code>f(void)</code> = no params</td></tr>
+<tr><td>arguments</td><td>passed <b>BY VALUE</b> (copies). Use a pointer to change the caller</td></tr>
+<tr><td>main</td><td>required. <code>./a one "two three"</code> → argc = 3 (counts ./a)</td></tr>
+<tr><td>return / exit(n)</td><td>ends the function / the whole program</td></tr>
+<tr><td>global</td><td>shared by all functions (external_bug: shared i)</td></tr>
+<tr><td>array param</td><td>is a POINTER: sizeof = 8. Pass the length n</td></tr>
+</table></section>
+
+<section style="--c:#b45309"><h2>15. Arrays and structs</h2>
+<table>
+<tr><td><code>int a[5] = {1, 2};</code></td><td>1 2 0 0 0 (missing → 0)</td></tr>
+<tr><td><code>int a[] = {[2]=5, 7, [6]=1};</code></td><td>7 at [3]; length <b>7</b></td></tr>
+<tr><td><code>sizeof a / sizeof a[0]</code></td><td>length. <code>a = b</code> ✗</td></tr>
+<tr><td><code>int m[2][3]</code></td><td>2 rows, 3 cols; m[i][j] = element i·3 + j</td></tr>
+<tr><td><code>struct {int x; double y;} a, b, c;</code></td><td><b>2 members</b>; a, b, c are variables</td></tr>
+<tr><td><code>c2 = c1;</code> · <code>c1 == c2</code></td><td>copies ALL (arrays too) · <b>compile error</b></td></tr>
+<tr><td><code>p-&gt;x</code></td><td>= <code>(*p).x</code>. A tag needs <code>struct course c;</code></td></tr>
+<tr><td><code>students[2].name.first[0]</code></td><td>3rd student's 1st letter</td></tr>
+</table></section>
+
+<section style="--c:#be123c"><h2>20. Top traps</h2>
+<p class="k">cp / mv *.dat → a.dat copied ONTO b.dat · mv and cp overwrite · <code>2&gt;&amp;1 &gt; f</code> leaves errors on screen · 0 = TRUE in sh, FALSE in C · <code>x = 5</code> fails in sh · unsigned WRAPS, no error: uchar 250+10 → 4; loop to 256 never ends · struct <code>==</code> ✗ · array <code>=</code> ✗ · string <code>==</code> = address · <code>int *a, b</code> · sizeof array param = 8 (4 on 32-bit) · fgets keeps \n · switch: no break → runs INTO the next case · <code>(float)(i/j)</code> is too late</p></section>
+</div>
+
+<div class="col">
+<section style="--c:#be185d"><h2>16. Pointers</h2>
+<p class="k"><code>&amp;x</code> = address of x. <code>*p</code> = the thing p points to. <code>int *a, b;</code> → <b>b is an int</b>.</p>
+<table>
+<tr><td><code>p = &amp;y</code></td><td>p now points to y</td></tr>
+<tr><td><code>*p = y</code></td><td>changes the TARGET of p</td></tr>
+<tr><td><code>*q = *p</code> · <code>q = p</code></td><td>copies the VALUE · copies the ADDRESS</td></tr>
+<tr><td><code>a[i]</code> = <code>*(a + i)</code></td><td>p + 1 moves sizeof(*p) bytes</td></tr>
+<tr><td><code>*p++</code> · <code>(*p)++</code></td><td>value, then p moves · the value + 1</td></tr>
+<tr><td><code>p - q</code></td><td>number of elements between them</td></tr>
+<tr><td><code>const int *p</code> · <code>int *const p</code></td><td>data fixed · pointer fixed</td></tr>
+</table>
+<pre>int x = 4, y = 6, *p;
+p = &amp;x; *p = y;  <i>// x = 6</i>
+p = &amp;y; *p = x;  <i>// y = 6  → x = 6, y = 6</i>
+
+<b>void swap(int *a, int *b) {
+  int t = *a; *a = *b; *b = t;
+}</b>  <i>swap(&amp;x, &amp;y);</i></pre>
+<p>Never return the address of a local variable: it is gone after the return.</p></section>
+
+<section style="--c:#1d4ed8"><h2>17. Strings</h2>
+<p class="k"><code>"hi"</code> = h, i, <b>\0</b>. <code>sizeof</code> = 3, <code>strlen</code> = 2. <code>s1 == s2</code> compares <b>ADDRESSES</b>.</p>
+<table>
+<tr><td><code>char s[] = "hi";</code></td><td>own copy: you can change it</td></tr>
+<tr><td><code>char *s = "hi";</code></td><td>points to READ-ONLY text</td></tr>
+<tr><td><code>strcpy(dst, src)</code> · <code>strcat</code></td><td>destination FIRST; must be big enough</td></tr>
+<tr><td><code>strcmp(a, b)</code></td><td>0 equal · &lt;0 a first · &gt;0 b first</td></tr>
+<tr><td><code>strlen</code> · <code>strchr</code> · <code>strstr</code></td><td>no \0 · find char · find text (NULL if not)</td></tr>
+<tr><td><code>isdigit(c)</code> · <code>sprintf(buf, …)</code></td><td>ctype.h · print into a string</td></tr>
+<tr><td><code>fgets(buf, sizeof buf, stdin)</code></td><td>reads 1 line, <b>KEEPS \n</b>, adds \0: "hello"+Enter → strlen 6</td></tr>
+</table>
+<div class="two"><pre>size_t n = 0;
+while (s[n] != '\0')
+  n++;</pre><pre>for (const char *p = s;
+     *p; p++)
+  …  <i>// *p is each char</i></pre></div></section>
+
+<section style="--c:#7e22ce"><h2>18. Dynamic memory (stdlib.h)</h2>
+<table>
+<tr><td><code>malloc(n * sizeof(int))</code></td><td>bytes; garbage inside. NULL if no memory</td></tr>
+<tr><td><code>calloc(n, sizeof(T))</code></td><td>all zeros</td></tr>
+<tr><td><code>realloc(p, bytes)</code></td><td>may MOVE. Fail → NULL, old block kept</td></tr>
+<tr><td><code>free(p); p = nullptr;</code></td><td>p keeps the old address otherwise</td></tr>
+</table>
+<p class="k"><b>Leak</b> = no pointer left to a block. <b>Dangling</b> = use after free. Free twice = undefined.</p>
+<pre><b>char *dup(const char *s) {
+  if (s == nullptr) return nullptr;
+  char *d = malloc(strlen(s) + 1);  <i>// +1 for \0</i>
+  if (d == nullptr) return nullptr;
+  strcpy(d, s);
+  return d;
+}</b></pre></section>
+
+<section style="--c:#be123c"><h2>19. Writing code (Part B)</h2>
+<div class="two"><pre><i>// search a string</i>
+int f(const char *s) {
+  if (s == nullptr)
+    return -1;
+  for (size_t i = 0;
+       s[i] != '\0'; i++)
+    if (isdigit(s[i]))
+      return i;  <i>// found</i>
+  return -1;     <i>// not found</i>
+}</pre><pre><i>// full program + array</i>
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#define LEN 6      <i>// no = ;</i>
+int main(void) {
+  int a[LEN], neg = 0;
+  for (int i=0; i&lt;LEN; i++)
+    scanf("%d", &amp;a[i]);
+  for (int i=LEN-1; i&gt;=0; i--)
+    printf("%d ", a[i]);
+  return EXIT_SUCCESS;
+}</pre></div>
+<pre><i>// command-line arguments (L05, L11)</i>
+int main(int argc, char *argv[argc+1]) {
+  if (argc != 2) {                 <i>// ./prog word → argc = 2</i>
+    printf("usage: %s word\n", argv[0]);
+    return EXIT_FAILURE; }
+  for (int i = 1; i &lt; argc; i++)  <i>// argv[0] = program name</i>
+    printf("%s\n", argv[i]);</pre>
+<p class="k"><b>Checklist:</b> copy the prototype exactly · null check first · counters <code>= 0</code> · scanf needs <code>&amp;</code> · last index <code>LEN-1</code> · return on every path · <code>malloc(strlen+1)</code> + NULL check · write the header even if stuck: partial marks</p></section>
+
+
+</div></div>
+</body></html>

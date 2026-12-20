@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>CS 2211 - 11. Functions</title>
+<style>
+  body { margin:0; font-family:var(--font-sans); }
+  .box { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+  .top { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:12px; color:var(--muted-foreground); }
+  .dots { display:flex; gap:3px; margin:8px 0 14px; }
+  .dots i { flex:1; height:4px; border-radius:2px; background:var(--border); cursor:pointer; position:relative; }
+  .dots i.on { background:var(--primary); } .dots i::after { content:""; position:absolute; inset:-14px 0; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:2px 8px; border-radius:99px; margin-bottom:6px; }
+  .tag.learn { background:var(--secondary); color:var(--secondary-foreground); } .tag.check { background:var(--primary); color:var(--primary-foreground); } .tag.run { background:var(--accent); color:var(--accent-foreground); }
+  h3 { margin:0 0 6px; font-size:18px; }
+  .line { font-size:15px; line-height:1.5; margin:0; }
+  .vis { display:flex; justify-content:center; align-items:center; gap:16px; flex-wrap:wrap; min-height:60px; margin:12px 0; }
+  .vis > pre, .vis > table { max-width:100%; overflow-x:auto; }
+  pre { margin:0; font:13px/1.6 var(--font-mono); white-space:pre; background:var(--code-background, var(--muted)); padding:10px 12px; border-radius:var(--radius); } pre b { color:var(--primary); } pre i { color:var(--muted-foreground); font-style:normal; }
+  .big { font-family:var(--font-mono); font-size:18px; text-align:center; } .big small { display:block; font-family:var(--font-sans); font-size:13px; color:var(--muted-foreground); margin-top:6px; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--border); padding:6px 10px; text-align:left; } td { font-family:var(--font-mono); } th { font-weight:500; color:var(--muted-foreground); }
+  .trace { display:grid; grid-template-columns:1.3fr 1fr; gap:10px; width:100%; }
+  .code { padding:8px 0; } .code div { padding:0 12px; border-left:3px solid transparent; min-height:1.6em; } .code div.cur { background:color-mix(in srgb, var(--primary) 25%, transparent); border-left-color:var(--primary); font-weight:700; }
+  .panel { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--muted-foreground); } .panel pre { min-height:2.2em; color:var(--foreground); }
+  .note { font-size:14px; line-height:1.45; padding:10px 12px; border-left:3px solid var(--primary); background:var(--secondary); border-radius:4px; margin-top:4px; }
+  .q { border-top:1px solid var(--border); padding-top:12px; font-size:14px; font-weight:600; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:430px) { .opts, .trace { grid-template-columns:1fr; } pre { font-size:12px; } }
+  button { font:inherit; font-size:14px; padding:9px 12px; border-radius:var(--radius); border:1px solid var(--border); background:transparent; color:var(--foreground); cursor:pointer; text-align:left; }
+  button.right { border:2px solid var(--success); } button.wrong { border:2px solid var(--destructive); } button:disabled { opacity:1; color:var(--foreground); }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; margin-top:10px; font-size:13px; }
+  #go { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); white-space:nowrap; }
+  [hidden] { display:none !important; }
+  .nav { display:flex; align-items:center; gap:8px; } .nav button { font-size:20px; line-height:1; padding:4px 13px; min-width:40px; min-height:36px; } .nav button:disabled { opacity:.3; }
+</style></head>
+<body><div class="box">
+  <div class="top"><span id="name"></span><span class="nav"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="skip" aria-label="Next">›</button></span></div>
+  <div class="dots" id="dots"></div>
+  <span class="tag" id="tag"></span><h3 id="title"></h3><p class="line" id="line"></p>
+  <div class="vis" id="vis"></div>
+  <div id="quiz"><div class="q" id="q"></div><div class="opts" id="opts"></div></div>
+  <div class="foot"><span id="fb" aria-live="polite"></span><button id="go"></button></div>
+</div>
+<script>
+
+const DECK = '11. Functions (L11)';
+const P = s => '<pre>' + s + '</pre>';
+const T = (h, rows) => '<table><tr>' + h.map(x => `<th>${x}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c,j) => `<td${j ? ' style="font-family:var(--font-sans)"' : ''}>${c}</td>`).join('') + '</tr>').join('') + '</table>';
+const STEPS = [
+ {t:'Why write functions?', l:'You already use printf, scanf and main. Now you write your own functions. There are four reasons.',
+  v:T(['Reason','Because'],[['no repeated code','easier to read and maintain'],['faster compiles','the code is compiled once'],['modular','you can use the function again elsewhere'],['clear interface','it shows the input it needs and the output it gives']])},
+ {t:'Function definitions', l:'return_type name(parameters) { body }. Each parameter needs its own type. Use void for no parameters or no return value.',
+  v:P('<b>bool</b> leapyear(<b>unsigned</b> year) {\n  return !(year % 4) &&\n    ((year % 100) || !(year % 400));\n}\n ↑ return type  ↑ name  ↑ parameter') + T(['Example','Rule'],[['int get(void)','no parameters → void'],['void show(int x)','no return value → void'],['int f(int a, int b)','each parameter has a type. (int a, b) ✗'],['int[] f(void) ✗','cannot return an array'],['void todo(void) { }','empty body is OK for void']])},
+ {t:'Check', l:'', q:[
+  ['bool leapyear(unsigned year) { … } What is the return type?',['bool','unsigned','year','None of these'],'The return type comes first.'],
+  ['Which function header is NOT valid C?',['double avg(double a, b)','double avg(double a, double b)','void hello(void)','int zero(void)'],'Each parameter needs its own type: double a, double b.'],
+  ['A function returns nothing. What return type must it have?',['void','int','null','none'],'void means no return value.'],
+  ['Variables declared in a function body have what scope?',['Local (block) scope','File scope','Global scope','Program scope'],'They exist only inside that function.']]},
+ {t:'Calling functions', l:'Write name(arguments). You must use the ( ). You can ignore a return value. (void) says you ignore it on purpose.',
+  v:P('total = sum(3, 4);    <i>use the value</i>\nprintf("hi\\n");       <i>printf returns an int:</i>\n                      <i>it is discarded</i>\n(void) printf("hi\\n"); <i>discard on purpose</i>\n\nsum;                  ✗ no ( ): not a call')},
+ {t:'Prototypes', l:'C needs to see a function before you call it. Put a prototype (a declaration) at the top. Parameter names are optional there.',
+  v:P('<i>average_error.c does not compile:</i>\nint main(void) {\n  … average(x, y) …   ✗ not declared yet\n}\ndouble average(double a, double b) {…}\n\n<i>Fix 1: put a prototype at the top</i>\ndouble average(double, double);\n<i>Fix 2: define average above main</i>')},
+ {t:'Run it: conversion', l:'The prototype tells C the parameter types. An int argument for a double parameter becomes a double.',
+  code:['double half(double x);','int main(void) {','  int n = 7;','  printf("%g\\n", half(n));','  printf("%d\\n", n / 2);','}','double half(double x) {','  return x / 2;','}'],
+  frames:[{at:0,n:'The prototype: half takes a double and returns a double.'},{at:2,s:{n:'7'}},{at:3,n:'half(n): the int 7 is converted to 7.0 because of the prototype.'},{at:6,s:{x:'7.0'},n:'x is a COPY: a double 7.0.'},{at:7,n:'7.0 / 2 = 3.5. Return it.'},{at:3,s:{x:'(gone)'},o:'3.5\n'},{at:4,o:'3\n',n:'n / 2 is int division: 3. n itself is still 7.'}]},
+ {t:'Check', l:'', q:[
+  ['bool leapyear(unsigned year) { … } Which is a correct declaration? (Pick the best.)',['bool leapyear(unsigned year);','bool leapyear(year);','leapyear(year);','bool leapyear();'],'bool leapyear(unsigned); is also correct: names are optional, types are not.'],
+  ['main calls average, but average is defined BELOW main with no prototype. What happens?',['It does not compile: average is not declared','It works','It prints 0','It links but crashes'],'Fix it with a prototype at the top, or move average above main.'],
+  ['What does (void) printf("hi"); show?',['The return value is ignored on purpose','printf returns void','The call is skipped','printf prints nothing'],'printf returns an int (the number of characters). (void) discards it.'],
+  ['Prototype: double sq(double x); You call sq(3). What does x hold?',['3.0','3','An error','0'],'The int argument is converted to the parameter type.']]},
+ {t:'return statements', l:'A function has ONE entry point but can have MANY return statements. Each return value must match the return type.',
+  v:P('int sign(int x) {\n  if (x > 0)\n    return 1;\n  if (x < 0)\n    return -1;\n  return 0;\n}\n\nsign(-8)  <i>→ -1: stops at the 2nd return</i>')},
+ {t:'main and its arguments', l:'Every C program needs main. Two prototypes always work. The second one gets the command-line arguments.',
+  v:P('int main(void);\nint main(int argc, char* argv[argc+1]);') + T(['Name','Holds'],[['argc','argument count (includes the program name)'],['argv[0]','the name the program was run with'],['argv[1] … argv[argc-1]','the arguments, as strings'],['argv[argc]','a null pointer: end of the list']])},
+ {t:'Run it: args', l:'This is args_practice.c from the lecture. Run: ./args one "two three"',
+  code:['int main(int argc,','         char* argv[argc+1]) {','  printf("argc is %d\\n", argc);','  for (int i = 0; i < argc; i++)','    printf("argv[%d] is \\"%s\\"\\n",','           i, argv[i]);','  if (argv[argc] == NULL)','    printf("argv[%d] is null\\n",','           argc);','}'],
+  frames:[{at:0,s:{argc:'3','argv[0]':'"./args"','argv[1]':'"one"','argv[2]':'"two three"','argv[3]':'NULL'},n:'The quotes make "two three" ONE argument.'},{at:2,o:'argc is 3\n'},{at:4,s:{i:'0'},o:'argv[0] is "./args"\n'},{at:4,s:{i:'1'},o:'argv[1] is "one"\n'},{at:4,s:{i:'2'},o:'argv[2] is "two three"\n'},{at:7,s:{i:'(gone)'},o:'argv[3] is null\n',n:'argv[argc] is always NULL.'}]},
+ {t:'Check', l:'', q:[
+  ['You run ./args a b c > out.txt. What is argc?',['4','7','3','5'],'The shell handles > out.txt. The program never sees it. argv is ./args, a, b, c.'],
+  ['What is argv[0]?',['The name the program was run with','The first argument after the name','argc','NULL'],'./args, or the full path if you ran it with a path.'],
+  ['What is argv[argc]?',['A null pointer','The last argument','The program name','An empty string ""'],'It marks the end of the list.'],
+  ['Which function must every C program have?',['main','printf','start','init'],'Execution starts at main.']]},
+ {t:'Ending a program: return vs exit', l:'From main, return EXIT_SUCCESS, EXIT_FAILURE, or 0. exit() (in <stdlib.h>) ends the program from ANY function.',
+  v:T(['Code','Result'],[['return 0; in main','program ends: success'],['return EXIT_SUCCESS;','same as 0'],['return EXIT_FAILURE;','program ends: failure'],['reach the } of main','same as return EXIT_SUCCESS'],['return in another function','only that function ends'],['exit(0); anywhere','the whole program ends']])},
+ {t:'Run it: exit', l:'check() calls exit when n is negative. Watch where the program stops.',
+  code:['void check(int n) {','  if (n < 0) {','    printf("bad\\n");','    exit(EXIT_FAILURE);','  }','  printf("ok %d\\n", n);','}','int main(void) {','  check(5);','  check(-1);','  printf("done\\n");','  return 0;','}'],
+  frames:[{at:8,n:'main calls check(5).'},{at:1,s:{n:'5'},n:'5 < 0 is false.'},{at:5,o:'ok 5\n'},{at:6,s:{n:'(gone)'},n:'check ends and returns to main.'},{at:9,n:'main calls check(-1).'},{at:2,s:{n:'-1'},o:'bad\n'},{at:3,n:'exit ends the WHOLE program here. "done" is never printed. Exit code: 1.'}]},
+ {t:'Check', l:'', q:[
+  ['A program has return 5; inside a function f (not main). What ends?',['Only f','The whole program','main','Nothing'],'return ends the program only when it is in main.'],
+  ['Which header declares exit?',['<stdlib.h>','<stdio.h>','<exit.h>','<unistd.h>'],'EXIT_SUCCESS and EXIT_FAILURE are there too.'],
+  ['main reaches its closing } with no return. What is the result?',['The same as return EXIT_SUCCESS','Undefined behaviour','A compile error','EXIT_FAILURE'],'This rule is only for main.'],
+  ['Which is NOT guaranteed to work as a return value of main on all systems?',['1','0','EXIT_SUCCESS','EXIT_FAILURE'],'Only 0, EXIT_SUCCESS and EXIT_FAILURE are portable.']]},
+ {t:'Array parameters', l:'Pass the length first, then the array. The function cannot check the length, so you can pass a smaller one.',
+  v:P('int sum_array(size_t n, int const a[n]);\n\nint b[100];\ntotal = sum_array(50, b); <i>first 50 only</i>\n\nint sum_array(int const a[n], size_t n);\n<i>✗ n is not declared yet when a[n] is read</i>\n\n<i>2D: pass both lengths</i>\nint sum_2D(size_t n, size_t m,\n           int a[n][m]);')},
+ {t:'Check', l:'', q:[
+  ['b holds 10 ints. Which call sums only the first 5?',['sum_array(5, b)','sum_array(b, 5)','sum_array(10, b[5])','sum_array(5, b[5])'],'The function just trusts n.'],
+  ['Why does int sum_array(int const a[n], size_t n) not compile?',['n is used before it is declared','const is not allowed','arrays cannot be parameters','size_t is not a type'],'Parameters are read left to right.'],
+  ['You pass n = 20 for a 10-element array. What happens?',['Undefined behaviour: the compiler does not check it','A compile error','It sums 10 elements','It returns -1'],'The function reads past the end.'],
+  ['Which is a correct 2D VLA parameter list?',['size_t n, size_t m, int a[n][m]','int a[n][m], size_t n, size_t m','int a[][], size_t n','int** a'],'The lengths come first, so a[n][m] can use them.']]},
+];
+// ---- engine. Step kinds: learn {t,l,v}, run {t,l,code,frames:[{at,s,o,n}]}, check {t,l,v,q:[[question,[right,...wrong],why]]}
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind = S => S.q ? 'check' : S.code ? 'run' : 'learn';
+let queue, pos, used, missed, done, wrongNow, frame;
+$('name').textContent = DECK; $('dots').innerHTML = STEPS.map(() => '<i></i>').join('');
+function start() { queue = STEPS.map((_,i) => i); pos = 0; used = STEPS.map(() => 0); missed = new Set(); done = new Set(); $('quiz').hidden = false; show(); }
+const jump = k => { if (k < 0 || k >= queue.length) return; pos = k; show(); };
+function show() {
+  const i = queue[pos], S = STEPS[i], k = kind(S); wrongNow = false;
+  $('count').textContent = pos < STEPS.length ? `${i+1} / ${STEPS.length}` : `Review of ${i+1} · ${queue.length - pos} left`;
+  [...$('dots').children].forEach((d,j) => d.classList.toggle('on', j <= pos));
+  $('prev').disabled = !pos; $('skip').disabled = pos >= queue.length - 1;
+  $('tag').className = 'tag ' + (k === 'check' ? 'check' : k === 'run' ? 'run' : 'learn');
+  $('tag').textContent = k === 'check' ? 'Check' : k === 'run' ? 'Run it' : 'Learn';
+  $('title').textContent = S.t; $('line').textContent = S.l; $('fb').textContent = '';
+  $('quiz').hidden = k !== 'check'; $('go').hidden = false; $('go').onclick = null;
+  if (k === 'learn') { $('vis').innerHTML = S.v || ''; $('go').textContent = 'Got it →'; $('go').onclick = next; }
+  else if (k === 'run') { frame = -1; trace(S); }
+  else { $('vis').innerHTML = S.v || ''; ask(); }
+}
+function next() { ++pos < queue.length ? show() : end(); }
+function trace(S) {
+  const vars = {}; let out = '', at = -1, note = 'Tap Step to run the first line.';
+  for (let f = 0; f <= frame; f++) { const F = S.frames[f]; Object.assign(vars, F.s || {}); out += F.o || ''; at = F.at; note = F.n || ''; }
+  const vt = Object.keys(vars).length ? Object.entries(vars).map(([k,v]) => `${k} = ${esc(v)}`).join('\n') : '(none)';
+  $('vis').innerHTML = `<div class="trace"><pre class="code">${S.code.map((c,j) => `<div class="${j===at?'cur':''}">${esc(c)}</div>`).join('')}</pre>` +
+    `<div class="panel"><div>Variables<pre>${vt}</pre></div><div>Output<pre>${esc(out) || ' '}</pre></div></div></div>` +
+    (note ? `<div class="note" style="width:100%">${esc(note)}</div>` : '');
+  const last = frame >= S.frames.length - 1;
+  $('go').textContent = last ? 'Next →' : 'Step ▶';
+  $('go').onclick = last ? next : () => { frame++; trace(S); };
+}
+function ask() {
+  const i = queue[pos], Q = STEPS[i].q, [q, o, why] = Q[used[i]++ % Q.length];
+  $('q').textContent = q; $('fb').textContent = ''; $('go').hidden = true; $('opts').innerHTML = '';
+  const bs = o.map((t,k) => { const b = document.createElement('button'); b.textContent = t; b.dataset.ok = k === 0 ? 1 : ''; return b; });
+  bs.map(b => [Math.random(), b]).sort((x,y) => x[0]-y[0]).forEach(([,b]) => $('opts').append(b));
+  bs.forEach(b => b.onclick = () => {
+    const ok = !!b.dataset.ok; done.add(i+1);
+    bs.forEach(x => x.disabled = true); bs[0].classList.add('right');
+    if (!ok) { b.classList.add('wrong'); missed.add(i+1); if (!wrongNow) queue.push(i); wrongNow = true; }
+    $('fb').textContent = (ok ? '✓ ' : '✗ ') + why;
+    $('go').hidden = false; $('go').textContent = ok ? 'Next →' : 'Try another';
+    $('go').onclick = () => { if (!ok) ask(); else next(); };
+  });
+}
+function end() {
+  $('prev').disabled = $('skip').disabled = true; $('tag').className = 'tag check'; $('tag').textContent = 'Done';
+  const m = [...missed].sort((a,b) => a-b), n = done.size;
+  $('count').textContent = 'Done'; $('title').textContent = `${n - m.length} / ${n} checks with no mistakes`;
+  $('line').textContent = m.length ? 'You fixed these in the review: ' + m.map(k => `${k} (${STEPS[k-1].t})`).join(', ') + '. Still not clear? Type the number in the chat.' : 'Nothing to fix. Type "next" in the chat.';
+  $('vis').innerHTML = ''; $('quiz').hidden = true; $('fb').textContent = '';
+  $('go').textContent = 'Start again'; $('go').hidden = false; $('go').onclick = start;
+}
+$('prev').onclick = () => jump(pos-1); $('skip').onclick = () => jump(pos+1);
+[...$('dots').children].forEach((d,k) => d.onclick = () => jump(k));
+start();
+</script></body></html>
